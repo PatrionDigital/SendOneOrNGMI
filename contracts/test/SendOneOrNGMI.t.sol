@@ -307,8 +307,9 @@ contract SendOneOrNGMITest is Test {
         vm.prank(player1);
         game.sendOne();
 
+        // With 1 entry, payout is full pot (1 USDC / 1 winner = 1 USDC)
         uint256 payout = game.getEstimatedPayout();
-        assertEq(payout, ENTRY_FEE / 100);
+        assertEq(payout, ENTRY_FEE);
 
         // Add more entries
         for (uint256 i = 0; i < 9; i++) {
@@ -320,8 +321,9 @@ contract SendOneOrNGMITest is Test {
             game.sendOne();
         }
 
+        // With 10 entries, payout is pot / 10 (10 USDC / 10 winners = 1 USDC each)
         payout = game.getEstimatedPayout();
-        assertEq(payout, (ENTRY_FEE * 10) / 100);
+        assertEq(payout, ENTRY_FEE); // Still 1 USDC per winner
     }
 
     function test_Pause() public {
@@ -362,41 +364,69 @@ contract SendOneOrNGMITest is Test {
         assertEq(usdc.balanceOf(player1), balanceBefore - (ENTRY_FEE * 3));
     }
 
-    // ============ Emergency Withdraw Tests ============
+    // ============ Winner Count Tests ============
 
-    function test_EmergencyWithdraw_Success() public {
-        // Add some entries
+    function test_GetWinnerCount_LessThan100() public {
         vm.prank(player1);
         game.sendOne();
         vm.prank(player2);
         game.sendOne();
 
-        uint256 contractBalance = usdc.balanceOf(address(game));
-        uint256 ownerBalanceBefore = usdc.balanceOf(owner);
-
-        assertEq(contractBalance, ENTRY_FEE * 2);
-
-        // Owner calls emergency withdraw
-        game.emergencyWithdraw();
-
-        // Verify funds transferred to owner
-        assertEq(usdc.balanceOf(address(game)), 0);
-        assertEq(usdc.balanceOf(owner), ownerBalanceBefore + contractBalance);
-        assertEq(game.totalPotValue(), 0);
-        assertFalse(game.gameActive());
+        assertEq(game.getWinnerCount(), 2);
     }
 
-    function test_EmergencyWithdraw_RevertNotOwner() public {
+    function test_GetWinnerCount_Full100() public {
+        // Fill queue with 100 entries
+        for (uint256 i = 0; i < 100; i++) {
+            address player = address(uint160(i + 100));
+            usdc.mint(player, 10 * 10**6);
+            vm.prank(player);
+            usdc.approve(address(game), type(uint256).max);
+            vm.prank(player);
+            game.sendOne();
+        }
+
+        assertEq(game.getWinnerCount(), 100);
+    }
+
+    function test_GetWinnerCount_MoreThan100() public {
+        // Fill queue with 150 entries
+        for (uint256 i = 0; i < 150; i++) {
+            address player = address(uint160(i + 100));
+            usdc.mint(player, 10 * 10**6);
+            vm.prank(player);
+            usdc.approve(address(game), type(uint256).max);
+            vm.prank(player);
+            game.sendOne();
+        }
+
+        // Winner count should still be 100 (capped at QUEUE_SIZE)
+        assertEq(game.getWinnerCount(), 100);
+    }
+
+    function test_BatchPayout_FewEntries() public {
+        // Only 2 entries
         vm.prank(player1);
         game.sendOne();
+        vm.prank(player2);
+        game.sendOne();
 
-        vm.prank(player1);
-        vm.expectRevert();
-        game.emergencyWithdraw();
-    }
+        uint256 totalPot = game.totalPotValue();
+        uint256 expectedPayout = totalPot / 2; // Divided by actual winners, not 100
 
-    function test_EmergencyWithdraw_RevertNoFunds() public {
-        vm.expectRevert("No funds to withdraw");
-        game.emergencyWithdraw();
+        // End game
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+
+        uint256 player1BalanceBefore = usdc.balanceOf(player1);
+        uint256 player2BalanceBefore = usdc.balanceOf(player2);
+
+        // Execute batch payout
+        game.batchPayout();
+
+        // Each winner gets half the pot
+        assertEq(usdc.balanceOf(player1), player1BalanceBefore + expectedPayout);
+        assertEq(usdc.balanceOf(player2), player2BalanceBefore + expectedPayout);
+        assertEq(usdc.balanceOf(address(game)), 0);
     }
 }

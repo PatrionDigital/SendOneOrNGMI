@@ -99,17 +99,21 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
     }
 
     /**
-     * @notice Batch payout to all 100 winners in a single transaction
-     * @dev Distributes USDC pot equally among all addresses in the queue
+     * @notice Batch payout to all winners in a single transaction
+     * @dev Distributes USDC pot equally among all non-zero addresses in the queue
      */
     function batchPayout() external nonReentrant {
         require(gameEnded, "Game not ended yet");
         require(totalPotValue > 0, "No funds to distribute");
 
-        uint256 amountPerWinner = totalPotValue / QUEUE_SIZE;
+        // Count actual winners (non-zero addresses)
+        uint256 winnerCount = _getWinnerCount();
+        require(winnerCount > 0, "No winners in queue");
+
+        uint256 amountPerWinner = totalPotValue / winnerCount;
         uint256 totalPaid = 0;
 
-        // Pay all 100 winners in a single transaction
+        // Pay all winners in a single transaction
         for (uint256 i = 0; i < QUEUE_SIZE; i++) {
             address winner = winnerQueue[i];
             if (winner != address(0)) {
@@ -122,6 +126,18 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
         totalPotValue = 0;
 
         emit BatchPayoutExecuted(totalPaid, block.timestamp);
+    }
+
+    /**
+     * @notice Get number of winners (min of totalEntries and QUEUE_SIZE)
+     * @return Number of winners that will receive payout
+     */
+    function _getWinnerCount() internal view returns (uint256) {
+        // Payout is split among min(totalEntries, QUEUE_SIZE)
+        if (totalEntries < QUEUE_SIZE) {
+            return totalEntries;
+        }
+        return QUEUE_SIZE;
     }
 
     // ============ View Functions ============
@@ -178,7 +194,17 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
      */
     function getEstimatedPayout() external view returns (uint256) {
         if (totalPotValue == 0) return 0;
-        return totalPotValue / QUEUE_SIZE;
+        uint256 winnerCount = _getWinnerCount();
+        if (winnerCount == 0) return 0;
+        return totalPotValue / winnerCount;
+    }
+
+    /**
+     * @notice Get the number of current winners in the queue
+     * @return Number of non-zero addresses in the winner queue
+     */
+    function getWinnerCount() external view returns (uint256) {
+        return _getWinnerCount();
     }
 
     // ============ Admin Functions ============
@@ -199,22 +225,4 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
         gameEndTime = block.timestamp + COUNTDOWN_DURATION;
     }
 
-    /**
-     * @notice Emergency withdraw all USDC from contract
-     * @dev Only callable by owner. Use for refunds if there's a contract issue.
-     *      This is a safety mechanism - use responsibly.
-     */
-    function emergencyWithdraw() external onlyOwner {
-        uint256 balance = usdcToken.balanceOf(address(this));
-        require(balance > 0, "No funds to withdraw");
-
-        // Pause the game to prevent further entries
-        gameActive = false;
-
-        // Transfer all USDC to owner
-        usdcToken.safeTransfer(msg.sender, balance);
-
-        // Reset pot value
-        totalPotValue = 0;
-    }
 }

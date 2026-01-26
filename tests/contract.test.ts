@@ -74,12 +74,19 @@ describe("Contract Configuration", () => {
     expect(usdcTokenFunc?.stateMutability).toBe("view");
   });
 
-  it("should have emergencyWithdraw function", () => {
+  it("should have getWinnerCount view function", () => {
+    const getWinnerCountFunc = CONTRACT_ABI.find(
+      (item) => item.type === "function" && item.name === "getWinnerCount"
+    );
+    expect(getWinnerCountFunc).toBeDefined();
+    expect(getWinnerCountFunc?.stateMutability).toBe("view");
+  });
+
+  it("should NOT have emergencyWithdraw function (removed for security)", () => {
     const emergencyFunc = CONTRACT_ABI.find(
       (item) => item.type === "function" && item.name === "emergencyWithdraw"
     );
-    expect(emergencyFunc).toBeDefined();
-    expect(emergencyFunc?.stateMutability).toBe("nonpayable");
+    expect(emergencyFunc).toBeUndefined();
   });
 });
 

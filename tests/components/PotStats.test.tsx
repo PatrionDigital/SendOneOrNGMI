@@ -115,6 +115,54 @@ describe('PotStats', () => {
       expect(screen.getByText('USDC each')).toBeInTheDocument();
     });
 
+    it('caps winner count at 100 when entries exceed 100 (min logic)', () => {
+      render(
+        <PotStats
+          potValue={BigInt(200_000_000)} // 200 USDC
+          totalEntries={BigInt(200)} // 200 entries but only last 100 win
+        />
+      );
+      // 200 USDC / 100 (capped) = $2.00 per winner, NOT $1.00 (200/200)
+      expect(screen.getByText('$2.00')).toBeInTheDocument();
+      expect(screen.getByText('USDC each')).toBeInTheDocument();
+    });
+
+    it('uses actual count with 150 entries (still capped at 100)', () => {
+      render(
+        <PotStats
+          potValue={BigInt(150_000_000)} // 150 USDC
+          totalEntries={BigInt(150)} // 150 entries
+        />
+      );
+      // 150 USDC / 100 (capped at QUEUE_SIZE) = $1.50 per winner
+      expect(screen.getByText('$1.50')).toBeInTheDocument();
+      expect(screen.getByText('USDC each')).toBeInTheDocument();
+    });
+
+    it('uses min(entries, 100) - edge case at 99 entries', () => {
+      render(
+        <PotStats
+          potValue={BigInt(99_000_000)} // 99 USDC
+          totalEntries={BigInt(99)}
+        />
+      );
+      // 99 USDC / 99 entries = $1.00 per winner
+      expect(screen.getByText('$1.00')).toBeInTheDocument();
+      expect(screen.getByText('split among 99')).toBeInTheDocument();
+    });
+
+    it('uses min(entries, 100) - edge case at 101 entries', () => {
+      render(
+        <PotStats
+          potValue={BigInt(101_000_000)} // 101 USDC
+          totalEntries={BigInt(101)}
+        />
+      );
+      // 101 USDC / 100 (capped) = $1.01 per winner
+      expect(screen.getByText('$1.01')).toBeInTheDocument();
+      expect(screen.getByText('USDC each')).toBeInTheDocument();
+    });
+
     it('handles zero payout', () => {
       render(
         <PotStats
