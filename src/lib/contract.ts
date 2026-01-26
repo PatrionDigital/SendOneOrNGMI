@@ -3,9 +3,10 @@
  * Updated for USDC payments (6 decimals)
  */
 
-// Contract address (will be updated after deployment)
-export const CONTRACT_ADDRESS = process.env
-  .NEXT_PUBLIC_CONTRACT_ADDRESS as `0x${string}`;
+// Contract address - Base Sepolia USDC version
+// Fallback to hardcoded address if env var not set
+export const CONTRACT_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ||
+  '0x7DfA2d9a01d6b8914aB9929c35d55ba5e99b65B2') as `0x${string}`;
 
 // USDC token addresses
 export const USDC_ADDRESS_SEPOLIA = '0x036CbD53842c5426634e7929541eC2318f3dCF7e' as `0x${string}`;
