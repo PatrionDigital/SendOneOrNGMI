@@ -138,8 +138,12 @@ export default function HomePage() {
         </p>
       </header>
 
-      {/* Main content */}
-      {!gameEnded ? (
+      {/* Main content - only render after mount to prevent hydration mismatch */}
+      {!isMounted ? (
+        <div className="container mx-auto px-4 py-16 text-center">
+          <div className="animate-pulse text-gray-500">Loading game state...</div>
+        </div>
+      ) : !gameEnded ? (
         <>
           {/* Active game UI */}
           <CountdownTimer timeRemaining={safeTimeRemaining} />
