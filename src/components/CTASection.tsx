@@ -87,7 +87,7 @@ export function CTASection() {
         </Wallet>
       ) : (
         <Transaction
-          chainId={8453} // Base mainnet
+          chainId={84532} // Base Sepolia testnet
           contracts={contracts}
           isSponsored
           onSuccess={handleSuccess}
