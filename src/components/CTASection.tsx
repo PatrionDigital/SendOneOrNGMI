@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import {
   Transaction,
   TransactionButton,
@@ -10,8 +10,15 @@ import {
 } from '@coinbase/onchainkit/transaction';
 import { Wallet, ConnectWallet } from '@coinbase/onchainkit/wallet';
 import { useAccount } from 'wagmi';
+import { encodeFunctionData } from 'viem';
 import Confetti from 'react-confetti';
-import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
+import {
+  CONTRACT_ADDRESS,
+  CONTRACT_ABI,
+  USDC_ADDRESS,
+  ERC20_ABI,
+  ENTRY_FEE_USDC,
+} from '@/lib/contract';
 
 /**
  * Main call-to-action section with the "Send $1" button
@@ -29,15 +36,28 @@ export function CTASection() {
     setWindowSize({ width: window.innerWidth, height: window.innerHeight });
   }, []);
 
-  // Single transaction: Call sendOne (user must approve USDC first)
-  const contracts = [
+  // Batch transaction: 1) Approve USDC, 2) Call sendOne
+  // Using 'calls' format with encoded function data for proper batching
+  const calls = useMemo(() => [
     {
-      address: CONTRACT_ADDRESS,
-      abi: CONTRACT_ABI,
-      functionName: 'sendOne' as const,
-      args: [] as const,
+      // Step 1: Approve contract to spend 1 USDC
+      to: USDC_ADDRESS,
+      data: encodeFunctionData({
+        abi: ERC20_ABI,
+        functionName: 'approve',
+        args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+      }),
     },
-  ];
+    {
+      // Step 2: Enter the game (transfers 1 USDC to contract)
+      to: CONTRACT_ADDRESS,
+      data: encodeFunctionData({
+        abi: CONTRACT_ABI,
+        functionName: 'sendOne',
+        args: [],
+      }),
+    },
+  ], []);
 
   const handleSuccess = useCallback(() => {
     setShowConfetti(true);
@@ -94,7 +114,7 @@ export function CTASection() {
       ) : (
         <Transaction
           chainId={84532} // Base Sepolia testnet
-          contracts={contracts}
+          calls={calls}
           isSponsored
           onSuccess={handleSuccess}
           onError={handleError}
