@@ -6,8 +6,6 @@ import {
   useAccount,
   useWriteContract,
   useWaitForTransactionReceipt,
-  useChainId,
-  useSwitchChain,
 } from 'wagmi';
 import Confetti from 'react-confetti';
 import {
@@ -17,7 +15,6 @@ import {
   ERC20_ABI,
   ENTRY_FEE_USDC,
 } from '@/lib/contract';
-import { baseSepolia } from 'wagmi/chains';
 
 interface CTASectionProps {
   gameEnded?: boolean;
@@ -29,8 +26,6 @@ interface CTASectionProps {
  */
 export function CTASection({ gameEnded = false }: CTASectionProps) {
   const { address, isConnected } = useAccount();
-  const chainId = useChainId();
-  const { switchChain } = useSwitchChain();
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [isMounted, setIsMounted] = useState(false);
@@ -80,7 +75,6 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
         address: CONTRACT_ADDRESS,
         abi: CONTRACT_ABI,
         functionName: 'sendOne',
-        chainId: baseSepolia.id,
       });
     }
   }, [isApproveSuccess, txStep, writeSendOne]);
@@ -99,18 +93,7 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
     }
   }, [isSendOneSuccess, txStep, resetApprove, resetSendOne]);
 
-  const handleSendOne = useCallback(async () => {
-    // Ensure we're on the right chain
-    if (chainId !== baseSepolia.id) {
-      try {
-        switchChain({ chainId: baseSepolia.id });
-        return; // User will need to click again after chain switch
-      } catch (e) {
-        console.error('Chain switch failed:', e);
-        return;
-      }
-    }
-
+  const handleSendOne = useCallback(() => {
     setTxStep('approving');
     resetApprove();
     resetSendOne();
@@ -120,9 +103,8 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
       abi: ERC20_ABI,
       functionName: 'approve',
       args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-      chainId: baseSepolia.id,
     });
-  }, [chainId, switchChain, writeApprove, resetApprove, resetSendOne]);
+  }, [writeApprove, resetApprove, resetSendOne]);
 
   const isLoading =
     isApprovePending ||
