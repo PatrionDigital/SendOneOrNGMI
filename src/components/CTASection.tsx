@@ -89,11 +89,7 @@ export function CTASection() {
         <Transaction
           chainId={8453} // Base mainnet
           contracts={contracts}
-          capabilities={{
-            paymasterService: {
-              url: '/api/paymaster',
-            },
-          }}
+          isSponsored
           onSuccess={handleSuccess}
           onError={handleError}
         >

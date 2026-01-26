@@ -51,6 +51,7 @@ export function Providers({ children }: ProvidersProps) {
               name: 'Send $1 or NGMI',
               logo: process.env.NEXT_PUBLIC_ICON_URL,
             },
+            paymaster: process.env.NEXT_PUBLIC_PAYMASTER_URL,
           }}
         >
           {children}
