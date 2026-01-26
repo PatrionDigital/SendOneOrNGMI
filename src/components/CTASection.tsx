@@ -11,13 +11,7 @@ import {
 import { Wallet, ConnectWallet } from '@coinbase/onchainkit/wallet';
 import { useAccount } from 'wagmi';
 import Confetti from 'react-confetti';
-import {
-  CONTRACT_ADDRESS,
-  CONTRACT_ABI,
-  USDC_ADDRESS,
-  ERC20_ABI,
-  ENTRY_FEE_USDC,
-} from '@/lib/contract';
+import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
 
 /**
  * Main call-to-action section with the "Send $1" button
@@ -35,17 +29,9 @@ export function CTASection() {
     setWindowSize({ width: window.innerWidth, height: window.innerHeight });
   }, []);
 
-  // Two-step transaction: 1) Approve USDC spending, 2) Call sendOne
+  // Single transaction: Call sendOne (user must approve USDC first)
   const contracts = [
     {
-      // Step 1: Approve contract to spend 1 USDC
-      address: USDC_ADDRESS,
-      abi: ERC20_ABI,
-      functionName: 'approve' as const,
-      args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC] as const,
-    },
-    {
-      // Step 2: Enter the game (transfers 1 USDC to contract)
       address: CONTRACT_ADDRESS,
       abi: CONTRACT_ABI,
       functionName: 'sendOne' as const,
