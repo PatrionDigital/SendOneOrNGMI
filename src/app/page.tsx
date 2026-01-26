@@ -1,5 +1,9 @@
 'use client';
 
+// Force dynamic rendering - this page uses client-side hooks (wagmi, MiniKit)
+// that cannot be prerendered during static generation
+export const dynamic = 'force-dynamic';
+
 import { useEffect } from 'react';
 import { useMiniKit } from '@coinbase/onchainkit/minikit';
 import { useAccount, useReadContract } from 'wagmi';
@@ -82,13 +86,6 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'gameEnded',
-    query: { refetchInterval: 5000 },
-  });
-
-  const { data: gameActive } = useReadContract({
-    address: CONTRACT_ADDRESS,
-    abi: CONTRACT_ABI,
-    functionName: 'gameActive',
     query: { refetchInterval: 5000 },
   });
 
