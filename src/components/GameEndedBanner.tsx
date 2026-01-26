@@ -1,9 +1,9 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { formatEther } from 'viem';
 import Confetti from 'react-confetti';
 import { useState, useEffect } from 'react';
+import { formatUSDC } from '@/lib/contract';
 
 interface GameEndedBannerProps {
   potValue: bigint;
@@ -28,8 +28,8 @@ export function GameEndedBanner({ potValue, estimatedPayout }: GameEndedBannerPr
     return () => clearTimeout(timer);
   }, []);
 
-  const potEth = potValue ? formatEther(potValue) : '0';
-  const payoutEth = estimatedPayout ? formatEther(estimatedPayout) : '0';
+  const potUsd = potValue ? formatUSDC(potValue) : '0.00';
+  const payoutUsd = estimatedPayout ? formatUSDC(estimatedPayout) : '0.00';
 
   return (
     <div className="relative">
@@ -79,7 +79,7 @@ export function GameEndedBanner({ potValue, estimatedPayout }: GameEndedBannerPr
               Total Pot
             </p>
             <p className="text-3xl sm:text-4xl font-black text-green-400 font-mono">
-              {parseFloat(potEth).toFixed(4)} ETH
+              ${potUsd} USDC
             </p>
           </div>
 
@@ -88,7 +88,7 @@ export function GameEndedBanner({ potValue, estimatedPayout }: GameEndedBannerPr
               Each Winner Gets
             </p>
             <p className="text-3xl sm:text-4xl font-black text-yellow-400 font-mono">
-              {parseFloat(payoutEth).toFixed(4)} ETH
+              ${payoutUsd} USDC
             </p>
           </div>
         </motion.div>

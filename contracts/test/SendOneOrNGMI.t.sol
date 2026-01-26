@@ -3,23 +3,50 @@ pragma solidity ^0.8.20;
 
 import { Test, console } from "forge-std/Test.sol";
 import { SendOneOrNGMI } from "../SendOneOrNGMI.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { ERC20 } from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+
+/// @dev Mock USDC token for testing (6 decimals like real USDC)
+contract MockUSDC is ERC20 {
+    constructor() ERC20("USD Coin", "USDC") {}
+
+    function decimals() public pure override returns (uint8) {
+        return 6;
+    }
+
+    function mint(address to, uint256 amount) external {
+        _mint(to, amount);
+    }
+}
 
 contract SendOneOrNGMITest is Test {
     SendOneOrNGMI public game;
+    MockUSDC public usdc;
 
     address public owner = address(this);
     address public player1 = address(0x1);
     address public player2 = address(0x2);
 
-    uint256 public constant ENTRY_FEE = 0.001 ether;
+    uint256 public constant ENTRY_FEE = 1_000_000; // 1 USDC (6 decimals)
     uint256 public constant COUNTDOWN_DURATION = 42 minutes;
 
     function setUp() public {
-        game = new SendOneOrNGMI();
+        // Deploy mock USDC
+        usdc = new MockUSDC();
 
-        // Fund test accounts
-        vm.deal(player1, 10 ether);
-        vm.deal(player2, 10 ether);
+        // Deploy game with USDC address
+        game = new SendOneOrNGMI(address(usdc));
+
+        // Mint USDC to test accounts
+        usdc.mint(player1, 1000 * 10**6); // 1000 USDC
+        usdc.mint(player2, 1000 * 10**6); // 1000 USDC
+
+        // Approve game contract to spend USDC
+        vm.prank(player1);
+        usdc.approve(address(game), type(uint256).max);
+
+        vm.prank(player2);
+        usdc.approve(address(game), type(uint256).max);
     }
 
     // ============ Constructor Tests ============
@@ -28,26 +55,31 @@ contract SendOneOrNGMITest is Test {
         assertEq(game.ENTRY_FEE(), ENTRY_FEE);
         assertEq(game.COUNTDOWN_DURATION(), COUNTDOWN_DURATION);
         assertEq(game.QUEUE_SIZE(), 100);
-        assertEq(game.gameActive(), true); // Game starts active
+        assertEq(game.gameActive(), true);
         assertEq(game.gameEnded(), false);
         assertEq(game.totalEntries(), 0);
         assertEq(game.totalPotValue(), 0);
+        assertEq(address(game.usdcToken()), address(usdc));
     }
 
     // ============ sendOne Tests ============
 
     function test_SendOne_StartsGame() public {
+        uint256 balanceBefore = usdc.balanceOf(player1);
+
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         assertTrue(game.gameActive());
         assertEq(game.totalEntries(), 1);
         assertEq(game.totalPotValue(), ENTRY_FEE);
+        assertEq(usdc.balanceOf(player1), balanceBefore - ENTRY_FEE);
+        assertEq(usdc.balanceOf(address(game)), ENTRY_FEE);
     }
 
     function test_SendOne_ResetsCountdown() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         uint256 initialTime = game.gameEndTime();
 
@@ -55,22 +87,36 @@ contract SendOneOrNGMITest is Test {
         vm.warp(block.timestamp + 10 minutes);
 
         vm.prank(player2);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         // Countdown should be reset
         assertGt(game.gameEndTime(), initialTime);
     }
 
-    function test_SendOne_RevertWrongAmount() public {
-        vm.prank(player1);
-        vm.expectRevert("Must send exactly 0.001 ETH");
-        game.sendOne{ value: 0.002 ether }();
+    function test_SendOne_RevertInsufficientBalance() public {
+        address poorPlayer = address(0x999);
+        vm.prank(poorPlayer);
+        usdc.approve(address(game), type(uint256).max);
+
+        vm.prank(poorPlayer);
+        vm.expectRevert(); // ERC20 insufficient balance
+        game.sendOne();
+    }
+
+    function test_SendOne_RevertNoApproval() public {
+        address newPlayer = address(0x888);
+        usdc.mint(newPlayer, 100 * 10**6);
+        // Note: No approval given
+
+        vm.prank(newPlayer);
+        vm.expectRevert(); // ERC20 insufficient allowance
+        game.sendOne();
     }
 
     function test_SendOne_RevertGameEnded() public {
         // Start game
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         // Warp past countdown
         vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
@@ -81,12 +127,12 @@ contract SendOneOrNGMITest is Test {
         // Try to send after game ended
         vm.prank(player2);
         vm.expectRevert("Game not active");
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
     }
 
     function test_SendOne_UpdatesQueue() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         address[100] memory queue = game.getCurrentQueuePositions();
         assertEq(queue[0], player1);
@@ -94,7 +140,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_SendOne_EmitsEvents() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         // Verify entry was added
         assertEq(game.totalEntries(), 1);
@@ -106,16 +152,20 @@ contract SendOneOrNGMITest is Test {
         // Fill queue with 100 entries
         for (uint256 i = 0; i < 100; i++) {
             address player = address(uint160(i + 100));
-            vm.deal(player, 1 ether);
+            usdc.mint(player, 10 * 10**6);
             vm.prank(player);
-            game.sendOne{ value: ENTRY_FEE }();
+            usdc.approve(address(game), type(uint256).max);
+            vm.prank(player);
+            game.sendOne();
         }
 
         // Add one more entry (should wrap around)
         address newPlayer = address(0x999);
-        vm.deal(newPlayer, 1 ether);
+        usdc.mint(newPlayer, 10 * 10**6);
         vm.prank(newPlayer);
-        game.sendOne{ value: ENTRY_FEE }();
+        usdc.approve(address(game), type(uint256).max);
+        vm.prank(newPlayer);
+        game.sendOne();
 
         // Check queue contains new player
         address[100] memory queue = game.getCurrentQueuePositions();
@@ -133,7 +183,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_EndGame_Success() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         // Warp past countdown
         vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
@@ -152,7 +202,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_EndGame_RevertCountdownActive() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         vm.expectRevert("Game not ended yet");
         game.endGame();
@@ -160,7 +210,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_EndGame_RevertAlreadyEnded() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
         game.endGame();
@@ -175,9 +225,11 @@ contract SendOneOrNGMITest is Test {
         // Add 100 entries
         for (uint256 i = 0; i < 100; i++) {
             address player = address(uint160(i + 100));
-            vm.deal(player, 1 ether);
+            usdc.mint(player, 10 * 10**6);
             vm.prank(player);
-            game.sendOne{ value: ENTRY_FEE }();
+            usdc.approve(address(game), type(uint256).max);
+            vm.prank(player);
+            game.sendOne();
         }
 
         uint256 totalPot = game.totalPotValue();
@@ -187,11 +239,11 @@ contract SendOneOrNGMITest is Test {
         vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
         game.endGame();
 
-        // Record balances before payout
+        // Record USDC balances before payout
         address[100] memory queue = game.getCurrentQueuePositions();
         uint256[] memory balancesBefore = new uint256[](100);
         for (uint256 i = 0; i < 100; i++) {
-            balancesBefore[i] = queue[i].balance;
+            balancesBefore[i] = usdc.balanceOf(queue[i]);
         }
 
         // Execute batch payout
@@ -199,15 +251,16 @@ contract SendOneOrNGMITest is Test {
 
         // Verify payouts
         for (uint256 i = 0; i < 100; i++) {
-            assertEq(queue[i].balance, balancesBefore[i] + expectedPayout);
+            assertEq(usdc.balanceOf(queue[i]), balancesBefore[i] + expectedPayout);
         }
 
         assertEq(game.totalPotValue(), 0);
+        assertEq(usdc.balanceOf(address(game)), 0);
     }
 
     function test_BatchPayout_RevertGameNotEnded() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         vm.expectRevert("Game not ended yet");
         game.batchPayout();
@@ -217,7 +270,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_GetTimeRemaining() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         uint256 remaining = game.getTimeRemaining();
         assertEq(remaining, COUNTDOWN_DURATION);
@@ -230,7 +283,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_GetTimeRemaining_ReturnsZeroAfterExpiry() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
 
@@ -241,7 +294,7 @@ contract SendOneOrNGMITest is Test {
         assertFalse(game.canEndGame());
 
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         assertFalse(game.canEndGame());
 
@@ -252,7 +305,7 @@ contract SendOneOrNGMITest is Test {
 
     function test_GetEstimatedPayout() public {
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         uint256 payout = game.getEstimatedPayout();
         assertEq(payout, ENTRY_FEE / 100);
@@ -260,9 +313,11 @@ contract SendOneOrNGMITest is Test {
         // Add more entries
         for (uint256 i = 0; i < 9; i++) {
             address player = address(uint160(i + 100));
-            vm.deal(player, 1 ether);
+            usdc.mint(player, 10 * 10**6);
             vm.prank(player);
-            game.sendOne{ value: ENTRY_FEE }();
+            usdc.approve(address(game), type(uint256).max);
+            vm.prank(player);
+            game.sendOne();
         }
 
         payout = game.getEstimatedPayout();
@@ -274,7 +329,7 @@ contract SendOneOrNGMITest is Test {
 
         vm.prank(player1);
         vm.expectRevert();
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
     }
 
     function test_Unpause() public {
@@ -282,19 +337,66 @@ contract SendOneOrNGMITest is Test {
         game.unpause();
 
         vm.prank(player1);
-        game.sendOne{ value: ENTRY_FEE }();
+        game.sendOne();
 
         assertEq(game.totalEntries(), 1);
     }
 
-    // ============ Receive/Fallback Tests ============
+    // ============ USDC-Specific Tests ============
 
-    function test_ReceiveEther() public {
-        // receive() just accepts ETH, doesn't add to queue
+    function test_UsdcTokenAddress() public view {
+        assertEq(address(game.usdcToken()), address(usdc));
+    }
+
+    function test_MultipleEntriesSamePlayer() public {
+        uint256 balanceBefore = usdc.balanceOf(player1);
+
+        vm.startPrank(player1);
+        game.sendOne();
+        game.sendOne();
+        game.sendOne();
+        vm.stopPrank();
+
+        assertEq(game.totalEntries(), 3);
+        assertEq(game.totalPotValue(), ENTRY_FEE * 3);
+        assertEq(usdc.balanceOf(player1), balanceBefore - (ENTRY_FEE * 3));
+    }
+
+    // ============ Emergency Withdraw Tests ============
+
+    function test_EmergencyWithdraw_Success() public {
+        // Add some entries
         vm.prank(player1);
-        (bool success,) = address(game).call{ value: ENTRY_FEE }("");
-        assertTrue(success);
-        // ETH received but not processed as entry
-        assertEq(address(game).balance, ENTRY_FEE);
+        game.sendOne();
+        vm.prank(player2);
+        game.sendOne();
+
+        uint256 contractBalance = usdc.balanceOf(address(game));
+        uint256 ownerBalanceBefore = usdc.balanceOf(owner);
+
+        assertEq(contractBalance, ENTRY_FEE * 2);
+
+        // Owner calls emergency withdraw
+        game.emergencyWithdraw();
+
+        // Verify funds transferred to owner
+        assertEq(usdc.balanceOf(address(game)), 0);
+        assertEq(usdc.balanceOf(owner), ownerBalanceBefore + contractBalance);
+        assertEq(game.totalPotValue(), 0);
+        assertFalse(game.gameActive());
+    }
+
+    function test_EmergencyWithdraw_RevertNotOwner() public {
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.prank(player1);
+        vm.expectRevert();
+        game.emergencyWithdraw();
+    }
+
+    function test_EmergencyWithdraw_RevertNoFunds() public {
+        vm.expectRevert("No funds to withdraw");
+        game.emergencyWithdraw();
     }
 }

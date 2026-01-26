@@ -1,8 +1,7 @@
 'use client';
 
-import { formatEther } from 'viem';
 import { motion } from 'framer-motion';
-import { QUEUE_SIZE } from '@/lib/contract';
+import { QUEUE_SIZE, formatUSDC } from '@/lib/contract';
 
 interface PotStatsProps {
   potValue: bigint;
@@ -12,19 +11,14 @@ interface PotStatsProps {
 
 /**
  * Displays pot statistics including total value, entries, and estimated payout
- * @param potValue - Total pot value in wei
+ * @param potValue - Total pot value in USDC (6 decimals)
  * @param totalEntries - Total number of entries
- * @param estimatedPayout - Estimated payout per winner in wei
+ * @param estimatedPayout - Estimated payout per winner in USDC (6 decimals)
  */
 export function PotStats({ potValue, totalEntries, estimatedPayout }: PotStatsProps) {
-  const potEth = potValue ? formatEther(potValue) : '0';
-  const payoutEth = estimatedPayout ? formatEther(estimatedPayout) : '0';
+  const potUsd = potValue ? formatUSDC(potValue) : '0.00';
+  const payoutUsd = estimatedPayout ? formatUSDC(estimatedPayout) : '0.00';
   const entriesNum = totalEntries ? Number(totalEntries) : 0;
-
-  // Calculate approximate USD value (assuming ~$2500/ETH for display)
-  const ethPrice = 2500;
-  const potUsd = (parseFloat(potEth) * ethPrice).toFixed(2);
-  const payoutUsd = (parseFloat(payoutEth) * ethPrice).toFixed(2);
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -40,9 +34,9 @@ export function PotStats({ potValue, totalEntries, estimatedPayout }: PotStatsPr
             💰 Total Pot
           </p>
           <p className="text-3xl sm:text-4xl font-black text-green-400 font-mono">
-            {parseFloat(potEth).toFixed(4)} ETH
+            ${potUsd}
           </p>
-          <p className="text-gray-500 text-sm mt-1">≈ ${potUsd}</p>
+          <p className="text-gray-500 text-sm mt-1">USDC</p>
         </motion.div>
 
         {/* Total Entries */}
@@ -74,9 +68,9 @@ export function PotStats({ potValue, totalEntries, estimatedPayout }: PotStatsPr
             🏆 Payout Per Winner
           </p>
           <p className="text-3xl sm:text-4xl font-black text-yellow-400 font-mono">
-            {parseFloat(payoutEth).toFixed(4)} ETH
+            ${payoutUsd}
           </p>
-          <p className="text-gray-500 text-sm mt-1">≈ ${payoutUsd} each</p>
+          <p className="text-gray-500 text-sm mt-1">USDC each</p>
         </motion.div>
       </div>
     </div>

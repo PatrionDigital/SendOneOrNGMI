@@ -3,18 +3,26 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 
 /**
  * @title SendOneOrNGMI
- * @notice A game-theoretic experiment where the last 100 people to send $1 (0.001 ETH)
+ * @notice A game-theoretic experiment where the last 100 people to send $1 USDC
  *         split the entire pot when a 42-minute countdown expires.
  * @dev Every transaction resets the timer. Batch payout distributes to all winners in one tx.
+ *      Uses USDC (6 decimals) for payments instead of ETH.
  */
 contract SendOneOrNGMI is ReentrancyGuard, Ownable {
+    using SafeERC20 for IERC20;
+
     // ============ Constants ============
-    uint256 public constant ENTRY_FEE = 0.001 ether;
+    uint256 public constant ENTRY_FEE = 1_000_000; // 1 USDC (6 decimals)
     uint256 public constant QUEUE_SIZE = 100;
     uint256 public constant COUNTDOWN_DURATION = 42 minutes;
+
+    // ============ Immutables ============
+    IERC20 public immutable usdcToken;
 
     // ============ State Variables ============
     address[100] public winnerQueue;
@@ -35,7 +43,9 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
     event BatchPayoutExecuted(uint256 totalPaid, uint256 timestamp);
 
     // ============ Constructor ============
-    constructor() Ownable(msg.sender) {
+    constructor(address _usdcToken) Ownable(msg.sender) {
+        require(_usdcToken != address(0), "Invalid USDC address");
+        usdcToken = IERC20(_usdcToken);
         gameActive = true;
         gameEnded = false;
         gameEndTime = block.timestamp + COUNTDOWN_DURATION;
@@ -44,14 +54,17 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
     // ============ External Functions ============
 
     /**
-     * @notice Send exactly 0.001 ETH to enter the game
-     * @dev Adds sender to circular queue and resets 42-minute countdown
+     * @notice Send exactly 1 USDC to enter the game
+     * @dev User must approve this contract to spend their USDC first.
+     *      Adds sender to circular queue and resets 42-minute countdown.
      */
-    function sendOne() external payable nonReentrant {
+    function sendOne() external nonReentrant {
         require(gameActive, "Game not active");
         require(!gameEnded, "Game has ended");
-        require(msg.value == ENTRY_FEE, "Must send exactly 0.001 ETH");
         require(block.timestamp < gameEndTime, "Game has ended");
+
+        // Transfer USDC from sender to this contract
+        usdcToken.safeTransferFrom(msg.sender, address(this), ENTRY_FEE);
 
         // Add to queue (circular buffer)
         winnerQueue[queueIndex] = msg.sender;
@@ -59,7 +72,7 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
         // Update state
         queueIndex = (queueIndex + 1) % QUEUE_SIZE;
         totalEntries++;
-        totalPotValue += msg.value;
+        totalPotValue += ENTRY_FEE;
         userEntries[msg.sender]++;
         userPosition[msg.sender] = totalEntries;
 
@@ -87,7 +100,7 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
 
     /**
      * @notice Batch payout to all 100 winners in a single transaction
-     * @dev Distributes pot equally among all addresses in the queue
+     * @dev Distributes USDC pot equally among all addresses in the queue
      */
     function batchPayout() external nonReentrant {
         require(gameEnded, "Game not ended yet");
@@ -100,11 +113,8 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
         for (uint256 i = 0; i < QUEUE_SIZE; i++) {
             address winner = winnerQueue[i];
             if (winner != address(0)) {
-                (bool success,) = winner.call{value: amountPerWinner}("");
-                if (success) {
-                    totalPaid += amountPerWinner;
-                }
-                // Continue even if one transfer fails to not block others
+                usdcToken.safeTransfer(winner, amountPerWinner);
+                totalPaid += amountPerWinner;
             }
         }
 
@@ -137,7 +147,7 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
      * @notice Get statistics for a specific user
      * @param user Address to query
      * @return entries Number of times user has entered
-     * @return position User&apos;s last entry position
+     * @return position User's last entry position
      * @return inQueue Whether user is currently in the winner queue
      */
     function getUserStats(address user) external view returns (uint256 entries, uint256 position, bool inQueue) {
@@ -164,7 +174,7 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
 
     /**
      * @notice Get estimated payout per winner
-     * @return Amount each winner would receive
+     * @return Amount each winner would receive (in USDC with 6 decimals)
      */
     function getEstimatedPayout() external view returns (uint256) {
         if (totalPotValue == 0) return 0;
@@ -190,7 +200,21 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
     }
 
     /**
-     * @notice Allow contract to receive ETH directly
+     * @notice Emergency withdraw all USDC from contract
+     * @dev Only callable by owner. Use for refunds if there's a contract issue.
+     *      This is a safety mechanism - use responsibly.
      */
-    receive() external payable {}
+    function emergencyWithdraw() external onlyOwner {
+        uint256 balance = usdcToken.balanceOf(address(this));
+        require(balance > 0, "No funds to withdraw");
+
+        // Pause the game to prevent further entries
+        gameActive = false;
+
+        // Transfer all USDC to owner
+        usdcToken.safeTransfer(msg.sender, balance);
+
+        // Reset pot value
+        totalPotValue = 0;
+    }
 }

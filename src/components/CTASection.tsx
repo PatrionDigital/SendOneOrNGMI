@@ -10,9 +10,14 @@ import {
 } from '@coinbase/onchainkit/transaction';
 import { Wallet, ConnectWallet } from '@coinbase/onchainkit/wallet';
 import { useAccount } from 'wagmi';
-import { parseEther } from 'viem';
 import Confetti from 'react-confetti';
-import { CONTRACT_ADDRESS, CONTRACT_ABI, ENTRY_FEE_ETH } from '@/lib/contract';
+import {
+  CONTRACT_ADDRESS,
+  CONTRACT_ABI,
+  USDC_ADDRESS,
+  ERC20_ABI,
+  ENTRY_FEE_USDC,
+} from '@/lib/contract';
 
 /**
  * Main call-to-action section with the "Send $1" button
@@ -30,13 +35,21 @@ export function CTASection() {
     setWindowSize({ width: window.innerWidth, height: window.innerHeight });
   }, []);
 
+  // Two-step transaction: 1) Approve USDC spending, 2) Call sendOne
   const contracts = [
     {
+      // Step 1: Approve contract to spend 1 USDC
+      address: USDC_ADDRESS,
+      abi: ERC20_ABI,
+      functionName: 'approve' as const,
+      args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC] as const,
+    },
+    {
+      // Step 2: Enter the game (transfers 1 USDC to contract)
       address: CONTRACT_ADDRESS,
       abi: CONTRACT_ABI,
       functionName: 'sendOne' as const,
       args: [] as const,
-      value: parseEther(ENTRY_FEE_ETH),
     },
   ];
 
@@ -71,7 +84,7 @@ export function CTASection() {
 
       {/* Subheadline */}
       <p className="text-lg sm:text-xl text-gray-400 mb-8 sm:mb-12 max-w-2xl mx-auto">
-        Send exactly $1 (0.001 ETH). Every transaction resets the 42-minute countdown.
+        Send exactly 1 USDC. Every transaction resets the 42-minute countdown.
         <br className="hidden sm:block" />
         <span className="text-green-400 font-semibold">No gas fees. No downloads. Pure chaos.</span>
       </p>
