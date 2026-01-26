@@ -9,3 +9,4 @@ export { LiveQueue } from "./LiveQueue";
 export { BatchPayoutButton } from "./BatchPayoutButton";
 export { EndGameButton } from "./EndGameButton";
 export { GameEndedBanner } from "./GameEndedBanner";
+export { ShareButton } from "./ShareButton";
