@@ -1,6 +1,7 @@
 'use client';
 
 import { MiniKitProvider } from '@coinbase/onchainkit/minikit';
+import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WagmiProvider, createConfig, http } from 'wagmi';
 import { base, baseSepolia } from 'wagmi/chains';
@@ -41,7 +42,7 @@ export function Providers({ children }: ProvidersProps) {
   return (
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        <MiniKitProvider
+        <OnchainKitProvider
           apiKey={process.env.NEXT_PUBLIC_ONCHAINKIT_API_KEY}
           chain={baseSepolia}
           config={{
@@ -51,11 +52,12 @@ export function Providers({ children }: ProvidersProps) {
               name: 'Send $1 or NGMI',
               logo: process.env.NEXT_PUBLIC_ICON_URL,
             },
-            paymaster: process.env.NEXT_PUBLIC_PAYMASTER_URL,
           }}
         >
-          {children}
-        </MiniKitProvider>
+          <MiniKitProvider enabled={true}>
+            {children}
+          </MiniKitProvider>
+        </OnchainKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );

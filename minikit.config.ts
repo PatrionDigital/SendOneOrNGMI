@@ -19,10 +19,10 @@ export const minikitConfig = {
   },
   miniapp: {
     version: "1",
-    name: "Send $1 or NGMI",
+    name: "Send One or NGMI",
     subtitle: "Last 100 win everything",
     description:
-      "A game-theoretic experiment where the last 100 people to send $1 split the entire pot when a 42-minute countdown expires.",
+      "A game-theoretic experiment where the last 100 people to send 1 USDC split the entire pot when a 42-minute countdown expires.",
     screenshotUrls: [],
     iconUrl: `${ROOT_URL}/icon.png`,
     splashImageUrl: `${ROOT_URL}/splash.png`,
@@ -32,8 +32,8 @@ export const minikitConfig = {
     primaryCategory: "games",
     tags: ["game", "crypto", "base", "miniapp"],
     heroImageUrl: `${ROOT_URL}/og.png`,
-    tagline: "Send $1 or NGMI",
-    ogTitle: "Send $1 or NGMI",
+    tagline: "Send One or NGMI",
+    ogTitle: "Send One or NGMI",
     ogDescription:
       "Last 100 win everything. 42-minute countdown. Will you make it?",
     ogImageUrl: `${ROOT_URL}/og.png`,

@@ -174,7 +174,7 @@ export default function HomePage() {
             totalEntries={safeTotalEntries}
           />
 
-          <CTASection />
+          <CTASection gameEnded={false} />
 
           {/* Share button - shown when user is in the queue */}
           {isInQueue && (
@@ -196,10 +196,12 @@ export default function HomePage() {
             estimatedPayout={safeEstimatedPayout}
           />
 
+          <CTASection gameEnded={true} />
+
           <LiveQueue queue={safeQueue} />
 
-          {/* Batch payout button */}
-          <BatchPayoutButton />
+          {/* Batch payout button - only show when pot still has funds */}
+          {safePotValue > BigInt(0) && <BatchPayoutButton />}
         </>
       )}
 

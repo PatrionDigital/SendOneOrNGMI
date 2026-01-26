@@ -20,11 +20,15 @@ import {
   ENTRY_FEE_USDC,
 } from '@/lib/contract';
 
+interface CTASectionProps {
+  gameEnded?: boolean;
+}
+
 /**
  * Main call-to-action section with the "Send $1" button
  * Uses OnchainKit Transaction component with paymaster for gasless transactions
  */
-export function CTASection() {
+export function CTASection({ gameEnded = false }: CTASectionProps) {
   const { address, isConnected } = useAccount();
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
@@ -111,6 +115,13 @@ export function CTASection() {
             </span>
           </ConnectWallet>
         </Wallet>
+      ) : gameEnded ? (
+        <button
+          disabled
+          className="!bg-gray-600 !text-gray-400 !text-2xl sm:!text-3xl !py-6 sm:!py-8 !px-12 sm:!px-16 !font-black !rounded-xl cursor-not-allowed opacity-50"
+        >
+          GAME ENDED
+        </button>
       ) : (
         <Transaction
           chainId={84532} // Base Sepolia testnet
