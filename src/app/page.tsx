@@ -11,6 +11,7 @@ import {
   BatchPayoutButton,
   EndGameButton,
   GameEndedBanner,
+  ShareButton,
 } from '@/components';
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
 
@@ -98,6 +99,14 @@ export default function HomePage() {
   const safeEstimatedPayout = estimatedPayout ?? BigInt(0);
   const safeQueue: readonly `0x${string}`[] = Array.isArray(queue) ? queue : [];
 
+  // Calculate user's position in queue (for share functionality)
+  const userQueuePosition = address
+    ? safeQueue
+        .filter((addr) => addr !== '0x0000000000000000000000000000000000000000')
+        .findIndex((addr) => addr.toLowerCase() === address.toLowerCase()) + 1
+    : 0;
+  const isInQueue = userQueuePosition > 0;
+
   return (
     <div className="min-h-screen bg-black text-white">
       {/* Platform indicator (dev only) */}
@@ -130,6 +139,13 @@ export default function HomePage() {
           />
 
           <CTASection />
+
+          {/* Share button - shown when user is in the queue */}
+          {isInQueue && (
+            <div className="container mx-auto px-4 py-4 flex justify-center">
+              <ShareButton position={userQueuePosition} />
+            </div>
+          )}
 
           <LiveQueue queue={safeQueue} />
 
