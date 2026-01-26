@@ -2,8 +2,13 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { Wallet, ConnectWallet } from '@coinbase/onchainkit/wallet';
-import { useAccount, useSendCalls, useCallsStatus } from 'wagmi';
-import { encodeFunctionData } from 'viem';
+import {
+  useAccount,
+  useWriteContract,
+  useWaitForTransactionReceipt,
+  useChainId,
+  useSwitchChain,
+} from 'wagmi';
 import Confetti from 'react-confetti';
 import {
   CONTRACT_ADDRESS,
@@ -12,6 +17,7 @@ import {
   ERC20_ABI,
   ENTRY_FEE_USDC,
 } from '@/lib/contract';
+import { baseSepolia } from 'wagmi/chains';
 
 interface CTASectionProps {
   gameEnded?: boolean;
@@ -19,14 +25,16 @@ interface CTASectionProps {
 
 /**
  * Main call-to-action section with the "Send $1" button
- * Uses wagmi useSendCalls for EIP-5792 batch transactions (Farcaster compatible)
+ * Uses wagmi useWriteContract for Farcaster-compatible transactions
  */
 export function CTASection({ gameEnded = false }: CTASectionProps) {
   const { address, isConnected } = useAccount();
+  const chainId = useChainId();
+  const { switchChain } = useSwitchChain();
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [isMounted, setIsMounted] = useState(false);
-  const [callsId, setCallsId] = useState<string | undefined>();
+  const [txStep, setTxStep] = useState<'idle' | 'approving' | 'sending' | 'complete'>('idle');
 
   // Set mounted state and get window size after hydration
   useEffect(() => {
@@ -34,66 +42,104 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
     setWindowSize({ width: window.innerWidth, height: window.innerHeight });
   }, []);
 
-  // useSendCalls for EIP-5792 batch transactions
-  const { sendCalls, isPending: isSending, error: sendError } = useSendCalls();
+  // Approve USDC
+  const {
+    data: approveHash,
+    writeContract: writeApprove,
+    isPending: isApprovePending,
+    error: approveError,
+    reset: resetApprove,
+  } = useWriteContract();
 
-  // Track transaction status
-  const { data: callsStatus } = useCallsStatus({
-    id: callsId as string,
-    query: {
-      enabled: !!callsId,
-      refetchInterval: (data) =>
-        data.state.data?.status === 'success' ? false : 1000,
-    },
-  });
+  // Wait for approve transaction
+  const { isLoading: isApproveConfirming, isSuccess: isApproveSuccess } =
+    useWaitForTransactionReceipt({
+      hash: approveHash,
+    });
 
-  // Handle successful transaction
+  // Send One (enter game)
+  const {
+    data: sendOneHash,
+    writeContract: writeSendOne,
+    isPending: isSendOnePending,
+    error: sendOneError,
+    reset: resetSendOne,
+  } = useWriteContract();
+
+  // Wait for sendOne transaction
+  const { isLoading: isSendOneConfirming, isSuccess: isSendOneSuccess } =
+    useWaitForTransactionReceipt({
+      hash: sendOneHash,
+    });
+
+  // Chain approve -> sendOne
   useEffect(() => {
-    if (callsStatus?.status === 'success') {
+    if (isApproveSuccess && txStep === 'approving') {
+      setTxStep('sending');
+      writeSendOne({
+        address: CONTRACT_ADDRESS,
+        abi: CONTRACT_ABI,
+        functionName: 'sendOne',
+        chainId: baseSepolia.id,
+      });
+    }
+  }, [isApproveSuccess, txStep, writeSendOne]);
+
+  // Handle successful sendOne
+  useEffect(() => {
+    if (isSendOneSuccess && txStep === 'sending') {
+      setTxStep('complete');
       setShowConfetti(true);
       setTimeout(() => {
         setShowConfetti(false);
-        setCallsId(undefined);
+        setTxStep('idle');
+        resetApprove();
+        resetSendOne();
       }, 5000);
     }
-  }, [callsStatus?.status]);
+  }, [isSendOneSuccess, txStep, resetApprove, resetSendOne]);
 
-  const handleSendOne = useCallback(() => {
-    sendCalls(
-      {
-        calls: [
-          {
-            // Step 1: Approve contract to spend 1 USDC
-            to: USDC_ADDRESS,
-            data: encodeFunctionData({
-              abi: ERC20_ABI,
-              functionName: 'approve',
-              args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-            }),
-          },
-          {
-            // Step 2: Enter the game (transfers 1 USDC to contract)
-            to: CONTRACT_ADDRESS,
-            data: encodeFunctionData({
-              abi: CONTRACT_ABI,
-              functionName: 'sendOne',
-              args: [],
-            }),
-          },
-        ],
-      },
-      {
-        onSuccess: (data) => {
-          setCallsId(data.id);
-        },
-        onError: (error) => {
-          console.error('Transaction error:', error);
-        },
+  const handleSendOne = useCallback(async () => {
+    // Ensure we're on the right chain
+    if (chainId !== baseSepolia.id) {
+      try {
+        switchChain({ chainId: baseSepolia.id });
+        return; // User will need to click again after chain switch
+      } catch (e) {
+        console.error('Chain switch failed:', e);
+        return;
       }
-    );
-  }, [sendCalls]);
+    }
 
-  const isLoading = isSending || (!!callsId && callsStatus?.status === 'pending');
+    setTxStep('approving');
+    resetApprove();
+    resetSendOne();
+
+    writeApprove({
+      address: USDC_ADDRESS,
+      abi: ERC20_ABI,
+      functionName: 'approve',
+      args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+      chainId: baseSepolia.id,
+    });
+  }, [chainId, switchChain, writeApprove, resetApprove, resetSendOne]);
+
+  const isLoading =
+    isApprovePending ||
+    isApproveConfirming ||
+    isSendOnePending ||
+    isSendOneConfirming ||
+    (txStep !== 'idle' && txStep !== 'complete');
+
+  const error = approveError || sendOneError;
+
+  const getButtonText = () => {
+    if (isApprovePending) return 'APPROVE IN WALLET...';
+    if (isApproveConfirming) return 'APPROVING USDC...';
+    if (isSendOnePending) return 'CONFIRM IN WALLET...';
+    if (isSendOneConfirming) return 'SENDING...';
+    return 'SEND $1 OR NGMI 🚀';
+  };
 
   return (
     <div className="container mx-auto px-4 py-12 sm:py-16 text-center">
@@ -148,27 +194,27 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
       ) : (
         <button
           onClick={handleSendOne}
-          disabled={!!isLoading}
+          disabled={isLoading}
           className="bg-green-500 text-black hover:bg-green-400 text-2xl sm:text-3xl py-6 sm:py-8 px-12 sm:px-16 font-black rounded-xl transform hover:scale-105 transition-all shadow-2xl shadow-green-500/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
         >
           {isLoading ? (
-            <span className="flex items-center gap-3">
+            <span className="flex items-center justify-center gap-3">
               <svg className="animate-spin h-6 w-6" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
               </svg>
-              CONFIRMING...
+              {getButtonText()}
             </span>
           ) : (
-            'SEND $1 OR NGMI 🚀'
+            getButtonText()
           )}
         </button>
       )}
 
       {/* Error message */}
-      {sendError && (
+      {error && (
         <p className="mt-4 text-red-400 text-sm">
-          Error: {sendError.message.slice(0, 100)}
+          Error: {error.message.slice(0, 100)}
         </p>
       )}
 

@@ -49,9 +49,9 @@ function AutoConnect() {
         const isInMiniApp = await sdk.isInMiniApp();
 
         if (isInMiniApp) {
-          // Find the Farcaster miniapp connector
+          // Find the Farcaster miniapp connector (id is 'farcaster')
           const farcasterConnector = connectors.find(
-            (c) => c.id === 'farcasterMiniApp' || c.name === 'Farcaster Mini App'
+            (c) => c.id === 'farcaster' || c.name === 'Farcaster'
           );
 
           if (farcasterConnector) {
