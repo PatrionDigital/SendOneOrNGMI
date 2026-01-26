@@ -2,6 +2,7 @@
  * Contract configuration and ABI for SendOneOrNGMI
  */
 
+// Base Sepolia testnet deployment: 0x0Db6Bbd4783A82aa5C59BF7220757349088d51f8
 export const CONTRACT_ADDRESS = process.env
   .NEXT_PUBLIC_CONTRACT_ADDRESS as `0x${string}`;
 

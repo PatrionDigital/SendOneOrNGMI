@@ -27,7 +27,11 @@ contract DeploySendOneOrNGMI is Script {
     function setUp() public { }
 
     function run() public {
-        uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");
+        // Handle private key with or without 0x prefix
+        string memory pkStr = vm.envString("PRIVATE_KEY");
+        uint256 deployerPrivateKey = vm.parseUint(
+            bytes(pkStr).length == 64 ? string.concat("0x", pkStr) : pkStr
+        );
 
         vm.startBroadcast(deployerPrivateKey);
 
