@@ -13,27 +13,27 @@ vi.mock('framer-motion', () => ({
 
 describe('PotStats', () => {
   describe('Pot Value Display', () => {
-    it('renders pot value in ETH format', () => {
+    it('renders pot value in USDC format', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')} // 0.1 ETH
+          potValue={BigInt(100_000_000)} // 100 USDC
           totalEntries={BigInt(50)}
-          estimatedPayout={BigInt('1000000000000000')} // 0.001 ETH
+          estimatedPayout={BigInt(1_000_000)} // 1 USDC
         />
       );
-      expect(screen.getByText('0.1000 ETH')).toBeInTheDocument();
+      expect(screen.getByText('$100.00')).toBeInTheDocument();
     });
 
-    it('renders pot value with 4 decimal places', () => {
+    it('renders pot value with 2 decimal places', () => {
       render(
         <PotStats
-          potValue={BigInt('123456789012345678')} // ~0.1235 ETH
+          potValue={BigInt(123_456_789)} // 123.45... USDC
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt('1234567890123456')}
+          estimatedPayout={BigInt(1_234_567)}
         />
       );
-      // Should be formatted to 4 decimal places
-      expect(screen.getByText(/0\.1235/)).toBeInTheDocument();
+      // Should be formatted to 2 decimal places
+      expect(screen.getByText('$123.45')).toBeInTheDocument();
     });
 
     it('handles zero pot value', () => {
@@ -44,20 +44,20 @@ describe('PotStats', () => {
           estimatedPayout={BigInt(0)}
         />
       );
-      // Both pot and payout show 0.0000 ETH when zero
-      const zeroEthElements = screen.getAllByText('0.0000 ETH');
-      expect(zeroEthElements.length).toBeGreaterThanOrEqual(1);
+      // Both pot and payout show $0.00 when zero
+      const zeroUsdcElements = screen.getAllByText('$0.00');
+      expect(zeroUsdcElements.length).toBeGreaterThanOrEqual(1);
     });
 
     it('handles large pot value', () => {
       render(
         <PotStats
-          potValue={BigInt('10000000000000000000')} // 10 ETH
+          potValue={BigInt(10_000_000_000)} // 10,000 USDC
           totalEntries={BigInt(10000)}
-          estimatedPayout={BigInt('100000000000000000')}
+          estimatedPayout={BigInt(100_000_000)}
         />
       );
-      expect(screen.getByText('10.0000 ETH')).toBeInTheDocument();
+      expect(screen.getByText('$10000.00')).toBeInTheDocument();
     });
   });
 
@@ -65,9 +65,9 @@ describe('PotStats', () => {
     it('renders total entries count', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')}
+          potValue={BigInt(100_000_000)}
           totalEntries={BigInt(150)}
-          estimatedPayout={BigInt('1000000000000000')}
+          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText('150')).toBeInTheDocument();
@@ -87,9 +87,9 @@ describe('PotStats', () => {
     it('formats large entry numbers with locale string', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000000')}
+          potValue={BigInt(100_000_000_000)}
           totalEntries={BigInt(10000)}
-          estimatedPayout={BigInt('1000000000000000000')}
+          estimatedPayout={BigInt(1_000_000_000)}
         />
       );
       // Should be formatted with commas (10,000)
@@ -101,12 +101,12 @@ describe('PotStats', () => {
     it('renders estimated payout per winner', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')}
+          potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt('1000000000000000')} // 0.001 ETH
+          estimatedPayout={BigInt(1_000_000)} // 1 USDC
         />
       );
-      expect(screen.getByText('0.0010 ETH')).toBeInTheDocument();
+      expect(screen.getByText('$1.00')).toBeInTheDocument();
     });
 
     it('handles zero payout', () => {
@@ -117,9 +117,9 @@ describe('PotStats', () => {
           estimatedPayout={BigInt(0)}
         />
       );
-      // Should show 0.0000 ETH for payout
-      const zeroEthElements = screen.getAllByText('0.0000 ETH');
-      expect(zeroEthElements.length).toBeGreaterThanOrEqual(1);
+      // Should show $0.00 for payout
+      const zeroUsdcElements = screen.getAllByText('$0.00');
+      expect(zeroUsdcElements.length).toBeGreaterThanOrEqual(1);
     });
   });
 
@@ -127,9 +127,9 @@ describe('PotStats', () => {
     it('displays "Total Pot" label', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')}
+          potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt('1000000000000000')}
+          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Total Pot/i)).toBeInTheDocument();
@@ -138,9 +138,9 @@ describe('PotStats', () => {
     it('displays "Total Entries" label', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')}
+          potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt('1000000000000000')}
+          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Total Entries/i)).toBeInTheDocument();
@@ -149,9 +149,9 @@ describe('PotStats', () => {
     it('displays "Payout Per Winner" label', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')}
+          potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt('1000000000000000')}
+          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Payout Per Winner/i)).toBeInTheDocument();
@@ -160,34 +160,32 @@ describe('PotStats', () => {
     it('displays "Last 100 win" message', () => {
       render(
         <PotStats
-          potValue={BigInt('100000000000000000')}
+          potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt('1000000000000000')}
+          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Last 100 win/i)).toBeInTheDocument();
     });
-  });
 
-  describe('USD Estimates', () => {
-    it('displays USD estimate for pot value', () => {
+    it('displays "USDC" label for pot', () => {
       render(
         <PotStats
-          potValue={BigInt('1000000000000000000')} // 1 ETH
+          potValue={BigInt(1_000_000)} // 1 USDC
           totalEntries={BigInt(1000)}
-          estimatedPayout={BigInt('10000000000000000')}
+          estimatedPayout={BigInt(10_000)}
         />
       );
-      // Should show USD estimate (assuming ~$2500/ETH)
-      expect(screen.getByText(/\$2,?500/)).toBeInTheDocument();
+      // Check for USDC labels
+      expect(screen.getAllByText('USDC').length).toBeGreaterThanOrEqual(1);
     });
   });
 
   describe('BigInt Handling', () => {
     it('correctly handles BigInt values', () => {
-      const potValue = BigInt('500000000000000000'); // 0.5 ETH
+      const potValue = BigInt(500_000_000); // 500 USDC
       const totalEntries = BigInt(500);
-      const estimatedPayout = BigInt('5000000000000000'); // 0.005 ETH
+      const estimatedPayout = BigInt(5_000_000); // 5 USDC
 
       render(
         <PotStats
@@ -197,9 +195,9 @@ describe('PotStats', () => {
         />
       );
 
-      expect(screen.getByText('0.5000 ETH')).toBeInTheDocument();
+      expect(screen.getByText('$500.00')).toBeInTheDocument();
       expect(screen.getByText('500')).toBeInTheDocument();
-      expect(screen.getByText('0.0050 ETH')).toBeInTheDocument();
+      expect(screen.getByText('$5.00')).toBeInTheDocument();
     });
   });
 });

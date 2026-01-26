@@ -6,7 +6,11 @@ import { SendOneOrNGMI } from "../SendOneOrNGMI.sol";
 
 /**
  * @title Deploy Script for SendOneOrNGMI
- * @notice Deploys the SendOneOrNGMI contract to Base
+ * @notice Deploys the SendOneOrNGMI contract to Base with USDC support
+ *
+ * USDC Addresses:
+ *   - Base Sepolia: 0x036CbD53842c5426634e7929541eC2318f3dCF7e
+ *   - Base Mainnet: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
  *
  * Usage:
  *   # Deploy to Base Sepolia (testnet)
@@ -24,6 +28,10 @@ import { SendOneOrNGMI } from "../SendOneOrNGMI.sol";
  *     --verify
  */
 contract DeploySendOneOrNGMI is Script {
+    // USDC addresses
+    address constant USDC_BASE_SEPOLIA = 0x036CbD53842c5426634e7929541eC2318f3dCF7e;
+    address constant USDC_BASE_MAINNET = 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913;
+
     function setUp() public { }
 
     function run() public {
@@ -33,12 +41,28 @@ contract DeploySendOneOrNGMI is Script {
             bytes(pkStr).length == 64 ? string.concat("0x", pkStr) : pkStr
         );
 
+        // Determine USDC address based on chain ID
+        address usdcAddress;
+        if (block.chainid == 84532) {
+            // Base Sepolia
+            usdcAddress = USDC_BASE_SEPOLIA;
+            console.log("Deploying to Base Sepolia");
+        } else if (block.chainid == 8453) {
+            // Base Mainnet
+            usdcAddress = USDC_BASE_MAINNET;
+            console.log("Deploying to Base Mainnet");
+        } else {
+            revert("Unsupported chain. Use Base Sepolia (84532) or Base Mainnet (8453)");
+        }
+
+        console.log("Using USDC address:", usdcAddress);
+
         vm.startBroadcast(deployerPrivateKey);
 
-        SendOneOrNGMI game = new SendOneOrNGMI();
+        SendOneOrNGMI game = new SendOneOrNGMI(usdcAddress);
 
         console.log("SendOneOrNGMI deployed to:", address(game));
-        console.log("Entry Fee:", game.ENTRY_FEE());
+        console.log("Entry Fee:", game.ENTRY_FEE(), "USDC (6 decimals = 1 USDC)");
         console.log("Countdown Duration:", game.COUNTDOWN_DURATION(), "seconds");
         console.log("Queue Size:", game.QUEUE_SIZE());
 
