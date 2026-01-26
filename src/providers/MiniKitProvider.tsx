@@ -3,17 +3,23 @@
 import { MiniKitProvider } from '@coinbase/onchainkit/minikit';
 import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { WagmiProvider, createConfig, http } from 'wagmi';
+import { WagmiProvider, createConfig, http, useConnect, useAccount } from 'wagmi';
 import { base, baseSepolia } from 'wagmi/chains';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ReactNode, useState } from 'react';
+import { farcasterMiniApp } from '@farcaster/miniapp-wagmi-connector';
+import { sdk } from '@farcaster/miniapp-sdk';
+import { ReactNode, useState, useEffect } from 'react';
 
 /**
  * Wagmi configuration for Base chain
+ * Includes both Farcaster miniapp connector (for miniapps) and Coinbase Wallet (fallback)
  */
 const wagmiConfig = createConfig({
   chains: [base, baseSepolia],
   connectors: [
+    // Farcaster miniapp connector - auto-connects in miniapp context
+    farcasterMiniApp(),
+    // Coinbase Wallet fallback for web access
     coinbaseWallet({
       appName: 'Send $1 or NGMI',
       preference: 'smartWalletOnly',
@@ -24,6 +30,47 @@ const wagmiConfig = createConfig({
     [baseSepolia.id]: http(),
   },
 });
+
+/**
+ * Auto-connect component that connects wallet automatically in miniapp context
+ */
+function AutoConnect() {
+  const { connect, connectors } = useConnect();
+  const { isConnected } = useAccount();
+  const [hasAttemptedConnect, setHasAttemptedConnect] = useState(false);
+
+  useEffect(() => {
+    // Only attempt once and only if not already connected
+    if (hasAttemptedConnect || isConnected) return;
+
+    const autoConnect = async () => {
+      try {
+        // Check if we're in a miniapp context
+        const isInMiniApp = await sdk.isInMiniApp();
+
+        if (isInMiniApp) {
+          // Find the Farcaster miniapp connector
+          const farcasterConnector = connectors.find(
+            (c) => c.id === 'farcasterMiniApp' || c.name === 'Farcaster Mini App'
+          );
+
+          if (farcasterConnector) {
+            console.log('Auto-connecting via Farcaster miniapp connector...');
+            connect({ connector: farcasterConnector });
+          }
+        }
+      } catch (error) {
+        console.log('Auto-connect check failed:', error);
+      } finally {
+        setHasAttemptedConnect(true);
+      }
+    };
+
+    autoConnect();
+  }, [connect, connectors, isConnected, hasAttemptedConnect]);
+
+  return null;
+}
 
 /**
  * Props for the providers wrapper
@@ -55,6 +102,7 @@ export function Providers({ children }: ProvidersProps) {
           }}
         >
           <MiniKitProvider enabled={true}>
+            <AutoConnect />
             {children}
           </MiniKitProvider>
         </OnchainKitProvider>
