@@ -1,6 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import NumberFlow, { NumberFlowGroup } from '@number-flow/react';
 
 interface CountdownTimerProps {
   timeRemaining: number;
@@ -14,22 +15,27 @@ interface TimeUnitProps {
 }
 
 /**
- * Individual time unit display (minutes or seconds)
+ * Individual time unit display (minutes or seconds) with smooth number animation
  */
 function TimeUnit({ value, label, urgent, critical }: TimeUnitProps) {
+  const colorClass = critical
+    ? 'text-red-400'
+    : urgent
+      ? 'text-orange-400'
+      : 'text-green-400';
+
   return (
     <div className="flex flex-col items-center">
-      <span
-        className={`text-7xl sm:text-8xl lg:text-9xl font-black font-mono tabular-nums transition-colors ${
-          critical
-            ? 'text-red-400 animate-bounce'
-            : urgent
-              ? 'text-orange-400 animate-pulse'
-              : 'text-green-400'
+      <NumberFlow
+        value={value}
+        format={{ minimumIntegerDigits: 2 }}
+        className={`text-7xl sm:text-8xl lg:text-9xl font-black font-mono tabular-nums transition-colors ${colorClass} ${
+          critical ? 'animate-pulse' : ''
         }`}
-      >
-        {value.toString().padStart(2, '0')}
-      </span>
+        transformTiming={{ duration: 500, easing: 'ease-out' }}
+        spinTiming={{ duration: 500, easing: 'ease-out' }}
+        trend={-1}
+      />
       <span className="text-xs sm:text-sm text-gray-500 uppercase mt-2 tracking-wider">
         {label}
       </span>
@@ -70,29 +76,31 @@ export function CountdownTimer({ timeRemaining }: CountdownTimerProps) {
           Game Ends In
         </p>
 
-        <div className="flex justify-center items-center gap-2 sm:gap-4 lg:gap-8">
-          <TimeUnit
-            value={minutes}
-            label="Minutes"
-            urgent={isUrgent}
-            critical={isCritical}
-          />
+        <NumberFlowGroup>
+          <div className="flex justify-center items-center gap-2 sm:gap-4 lg:gap-8">
+            <TimeUnit
+              value={minutes}
+              label="Minutes"
+              urgent={isUrgent}
+              critical={isCritical}
+            />
 
-          <span
-            className={`text-7xl sm:text-8xl lg:text-9xl font-black transition-colors ${
-              isCritical ? 'text-red-500' : isUrgent ? 'text-orange-500' : 'text-green-500'
-            }`}
-          >
-            :
-          </span>
+            <span
+              className={`text-7xl sm:text-8xl lg:text-9xl font-black transition-colors ${
+                isCritical ? 'text-red-500' : isUrgent ? 'text-orange-500' : 'text-green-500'
+              }`}
+            >
+              :
+            </span>
 
-          <TimeUnit
-            value={seconds}
-            label="Seconds"
-            urgent={isUrgent}
-            critical={isCritical}
-          />
-        </div>
+            <TimeUnit
+              value={seconds}
+              label="Seconds"
+              urgent={isUrgent}
+              critical={isCritical}
+            />
+          </div>
+        </NumberFlowGroup>
 
         {/* Warning messages */}
         {isCritical && (

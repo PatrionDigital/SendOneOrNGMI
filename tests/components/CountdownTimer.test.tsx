@@ -14,6 +14,17 @@ vi.mock('framer-motion', () => ({
   },
 }));
 
+// Mock number-flow to avoid Web Component issues in tests
+vi.mock('@number-flow/react', () => ({
+  default: ({ value, className, format }: { value: number; className?: string; format?: { minimumIntegerDigits?: number } }) => {
+    const formattedValue = format?.minimumIntegerDigits
+      ? value.toString().padStart(format.minimumIntegerDigits, '0')
+      : value.toString();
+    return <span className={className}>{formattedValue}</span>;
+  },
+  NumberFlowGroup: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 describe('CountdownTimer', () => {
   describe('Time Display Format', () => {
     it('renders correct MM:SS format for normal time', () => {
@@ -70,14 +81,14 @@ describe('CountdownTimer', () => {
       expect(pulseElements.length).toBeGreaterThan(0);
     });
 
-    it('shows red/bounce styling when time < 2 minutes (critical)', () => {
+    it('shows red/pulse styling when time < 2 minutes (critical)', () => {
       const { container } = render(<CountdownTimer timeRemaining={90} />);
       // 90 seconds = 1.5 minutes (critical)
       const redElements = container.querySelectorAll('.text-red-400');
       expect(redElements.length).toBeGreaterThan(0);
-      // Should have bounce animation
-      const bounceElements = container.querySelectorAll('.animate-bounce');
-      expect(bounceElements.length).toBeGreaterThan(0);
+      // Should have pulse animation (changed from bounce for smoother effect)
+      const pulseElements = container.querySelectorAll('.animate-pulse');
+      expect(pulseElements.length).toBeGreaterThan(0);
     });
 
     it('shows urgent warning message when time < 10 minutes but >= 2 minutes', () => {
