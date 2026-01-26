@@ -47,14 +47,35 @@ export default function HomePage() {
     }
   }, [isFrameReady, setFrameReady]);
 
-  // Read contract data with polling (chainId ensures we read from Base Sepolia)
-  const { data: timeRemaining } = useReadContract({
+  // Read contract time (sync every 10 seconds to correct drift)
+  const { data: contractTimeRemaining } = useReadContract({
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'getTimeRemaining',
     chainId: 84532, // Base Sepolia
-    query: { refetchInterval: 1000 },
+    query: { refetchInterval: 10000 },
   });
+
+  // Local countdown state for smooth 1-second decrements
+  const [localTimeRemaining, setLocalTimeRemaining] = useState<number | null>(null);
+
+  // Sync local time with contract time when it changes
+  useEffect(() => {
+    if (contractTimeRemaining !== undefined) {
+      setLocalTimeRemaining(Number(contractTimeRemaining));
+    }
+  }, [contractTimeRemaining]);
+
+  // Decrement local timer every second
+  useEffect(() => {
+    if (localTimeRemaining === null || localTimeRemaining <= 0) return;
+
+    const interval = setInterval(() => {
+      setLocalTimeRemaining((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [localTimeRemaining]);
 
   const { data: queue } = useReadContract({
     address: CONTRACT_ADDRESS,
@@ -105,7 +126,7 @@ export default function HomePage() {
   });
 
   // Safe defaults for contract data
-  const safeTimeRemaining = Number(timeRemaining ?? 0);
+  const safeTimeRemaining = localTimeRemaining ?? 0;
   const safePotValue = potValue ?? BigInt(0);
   const safeTotalEntries = totalEntries ?? BigInt(0);
   const safeEstimatedPayout = estimatedPayout ?? BigInt(0);
