@@ -18,7 +18,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000)} // 100 USDC
           totalEntries={BigInt(50)}
-          estimatedPayout={BigInt(1_000_000)} // 1 USDC
         />
       );
       expect(screen.getByText('$100.00')).toBeInTheDocument();
@@ -29,7 +28,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(123_456_789)} // 123.45... USDC
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt(1_234_567)}
         />
       );
       // Should be formatted to 2 decimal places
@@ -41,7 +39,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(0)}
           totalEntries={BigInt(0)}
-          estimatedPayout={BigInt(0)}
         />
       );
       // Both pot and payout show $0.00 when zero
@@ -54,7 +51,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(10_000_000_000)} // 10,000 USDC
           totalEntries={BigInt(10000)}
-          estimatedPayout={BigInt(100_000_000)}
         />
       );
       expect(screen.getByText('$10000.00')).toBeInTheDocument();
@@ -67,7 +63,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000)}
           totalEntries={BigInt(150)}
-          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText('150')).toBeInTheDocument();
@@ -78,7 +73,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(0)}
           totalEntries={BigInt(0)}
-          estimatedPayout={BigInt(0)}
         />
       );
       expect(screen.getByText('0')).toBeInTheDocument();
@@ -89,7 +83,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000_000)}
           totalEntries={BigInt(10000)}
-          estimatedPayout={BigInt(1_000_000_000)}
         />
       );
       // Should be formatted with commas (10,000)
@@ -98,15 +91,28 @@ describe('PotStats', () => {
   });
 
   describe('Estimated Payout Display', () => {
-    it('renders estimated payout per winner', () => {
+    it('calculates payout based on actual entries when under 100', () => {
       render(
         <PotStats
-          potValue={BigInt(100_000_000)}
-          totalEntries={BigInt(100)}
-          estimatedPayout={BigInt(1_000_000)} // 1 USDC
+          potValue={BigInt(10_000_000)} // 10 USDC
+          totalEntries={BigInt(10)} // 10 entries
         />
       );
+      // 10 USDC / 10 entries = $1.00 per winner
       expect(screen.getByText('$1.00')).toBeInTheDocument();
+      expect(screen.getByText('split among 10')).toBeInTheDocument();
+    });
+
+    it('calculates payout with 100 divisor when at or above 100 entries', () => {
+      render(
+        <PotStats
+          potValue={BigInt(100_000_000)} // 100 USDC
+          totalEntries={BigInt(100)}
+        />
+      );
+      // 100 USDC / 100 = $1.00 per winner
+      expect(screen.getByText('$1.00')).toBeInTheDocument();
+      expect(screen.getByText('USDC each')).toBeInTheDocument();
     });
 
     it('handles zero payout', () => {
@@ -114,7 +120,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(0)}
           totalEntries={BigInt(0)}
-          estimatedPayout={BigInt(0)}
         />
       );
       // Should show $0.00 for payout
@@ -129,7 +134,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Total Pot/i)).toBeInTheDocument();
@@ -140,7 +144,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Total Entries/i)).toBeInTheDocument();
@@ -151,7 +154,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Payout Per Winner/i)).toBeInTheDocument();
@@ -162,7 +164,6 @@ describe('PotStats', () => {
         <PotStats
           potValue={BigInt(100_000_000)}
           totalEntries={BigInt(100)}
-          estimatedPayout={BigInt(1_000_000)}
         />
       );
       expect(screen.getByText(/Last 100 win/i)).toBeInTheDocument();
@@ -172,31 +173,29 @@ describe('PotStats', () => {
       render(
         <PotStats
           potValue={BigInt(1_000_000)} // 1 USDC
-          totalEntries={BigInt(1000)}
-          estimatedPayout={BigInt(10_000)}
+          totalEntries={BigInt(100)}
         />
       );
-      // Check for USDC labels
-      expect(screen.getAllByText('USDC').length).toBeGreaterThanOrEqual(1);
+      // Check for USDC labels (pot shows "USDC", payout shows "USDC each")
+      expect(screen.getByText('USDC')).toBeInTheDocument();
     });
   });
 
   describe('BigInt Handling', () => {
     it('correctly handles BigInt values', () => {
       const potValue = BigInt(500_000_000); // 500 USDC
-      const totalEntries = BigInt(500);
-      const estimatedPayout = BigInt(5_000_000); // 5 USDC
+      const totalEntries = BigInt(100); // 100 entries = full queue
 
       render(
         <PotStats
           potValue={potValue}
           totalEntries={totalEntries}
-          estimatedPayout={estimatedPayout}
         />
       );
 
       expect(screen.getByText('$500.00')).toBeInTheDocument();
-      expect(screen.getByText('500')).toBeInTheDocument();
+      expect(screen.getByText('100')).toBeInTheDocument();
+      // 500 / 100 = $5.00 per winner
       expect(screen.getByText('$5.00')).toBeInTheDocument();
     });
   });

@@ -151,7 +151,6 @@ export default function HomePage() {
           <PotStats
             potValue={safePotValue}
             totalEntries={safeTotalEntries}
-            estimatedPayout={safeEstimatedPayout}
           />
 
           <CTASection />
