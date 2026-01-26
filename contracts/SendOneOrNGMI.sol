@@ -41,6 +41,7 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
     event GameEnded(address[100] winners, uint256 payoutPerWinner, uint256 timestamp);
     event CountdownReset(uint256 newEndTime);
     event BatchPayoutExecuted(uint256 totalPaid, uint256 timestamp);
+    event GameRestarted(uint256 timestamp);
 
     // ============ Constructor ============
     constructor(address _usdcToken) Ownable(msg.sender) {
@@ -223,6 +224,29 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
         require(!gameEnded, "Cannot unpause ended game");
         gameActive = true;
         gameEndTime = block.timestamp + COUNTDOWN_DURATION;
+    }
+
+    /**
+     * @notice Restart the game after it has ended and payouts are complete
+     * @dev Can only be called by owner after game ended and pot is empty
+     */
+    function restartGame() external onlyOwner {
+        require(gameEnded, "Game not ended yet");
+        require(totalPotValue == 0, "Payout not complete");
+
+        // Clear winner queue
+        for (uint256 i = 0; i < QUEUE_SIZE; i++) {
+            winnerQueue[i] = address(0);
+        }
+
+        // Reset game state
+        queueIndex = 0;
+        totalEntries = 0;
+        gameActive = true;
+        gameEnded = false;
+        gameEndTime = block.timestamp + COUNTDOWN_DURATION;
+
+        emit GameRestarted(block.timestamp);
     }
 
 }

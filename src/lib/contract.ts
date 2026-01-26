@@ -6,7 +6,7 @@
 // Contract address - Base Sepolia USDC version
 // Fallback to hardcoded address if env var not set
 export const CONTRACT_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ||
-  '0x0d4dbd579A781339452c7247Cad2D23Cf706Ceaa') as `0x${string}`;
+  '0xe1aab1Bb25d29F1Cb909234244B6BAdE490EaF73') as `0x${string}`;
 
 // USDC token addresses
 export const USDC_ADDRESS_SEPOLIA = '0x036CbD53842c5426634e7929541eC2318f3dCF7e' as `0x${string}`;
@@ -162,6 +162,19 @@ export const CONTRACT_ABI = [
     anonymous: false,
     inputs: [
       {
+        indexed: false,
+        internalType: "uint256",
+        name: "timestamp",
+        type: "uint256",
+      },
+    ],
+    name: "GameRestarted",
+    type: "event",
+  },
+  {
+    anonymous: false,
+    inputs: [
+      {
         indexed: true,
         internalType: "address",
         name: "previousOwner",
@@ -303,6 +316,13 @@ export const CONTRACT_ABI = [
   {
     inputs: [],
     name: "renounceOwnership",
+    outputs: [],
+    stateMutability: "nonpayable",
+    type: "function",
+  },
+  {
+    inputs: [],
+    name: "restartGame",
     outputs: [],
     stateMutability: "nonpayable",
     type: "function",

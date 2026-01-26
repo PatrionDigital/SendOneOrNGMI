@@ -404,6 +404,80 @@ contract SendOneOrNGMITest is Test {
         assertEq(game.getWinnerCount(), 100);
     }
 
+    // ============ restartGame Tests ============
+
+    function test_RestartGame_Success() public {
+        // Play a game
+        vm.prank(player1);
+        game.sendOne();
+
+        // End game
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+
+        // Payout
+        game.batchPayout();
+
+        // Restart
+        game.restartGame();
+
+        // Verify reset state
+        assertEq(game.gameActive(), true);
+        assertEq(game.gameEnded(), false);
+        assertEq(game.totalEntries(), 0);
+        assertEq(game.totalPotValue(), 0);
+        assertEq(game.queueIndex(), 0);
+
+        // Verify queue is cleared
+        address[100] memory queue = game.getCurrentQueuePositions();
+        for (uint256 i = 0; i < 100; i++) {
+            assertEq(queue[i], address(0));
+        }
+    }
+
+    function test_RestartGame_RevertGameNotEnded() public {
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.expectRevert("Game not ended yet");
+        game.restartGame();
+    }
+
+    function test_RestartGame_RevertPayoutNotComplete() public {
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+
+        // Try to restart without payout
+        vm.expectRevert("Payout not complete");
+        game.restartGame();
+    }
+
+    function test_RestartGame_CanPlayAgain() public {
+        // First game
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+        game.batchPayout();
+
+        // Restart
+        game.restartGame();
+
+        // Play second game
+        vm.prank(player2);
+        game.sendOne();
+
+        assertEq(game.totalEntries(), 1);
+        assertEq(game.totalPotValue(), ENTRY_FEE);
+
+        address[100] memory queue = game.getCurrentQueuePositions();
+        assertEq(queue[0], player2);
+    }
+
     function test_BatchPayout_FewEntries() public {
         // Only 2 entries
         vm.prank(player1);
