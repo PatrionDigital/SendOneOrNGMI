@@ -32,6 +32,7 @@ export const metadata: Metadata = {
   other: {
     'fc:frame': 'vNext',
     'fc:frame:image': `${appUrl}/og-image.png`,
+    'base:app_id': '6977799e3a92926b661fd698',
   },
 };
 
