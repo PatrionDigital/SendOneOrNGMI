@@ -4,7 +4,7 @@
 // that cannot be prerendered during static generation
 export const dynamic = 'force-dynamic';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMiniKit } from '@coinbase/onchainkit/minikit';
 import { useAccount, useReadContract } from 'wagmi';
 import {
@@ -27,10 +27,18 @@ export default function HomePage() {
   const { setFrameReady, isFrameReady, context } = useMiniKit();
   const { address } = useAccount();
 
+  // Track if component has mounted (prevents hydration mismatch)
+  const [isMounted, setIsMounted] = useState(false);
+
   // Platform detection for UX customization
   const isBaseApp = context?.client?.clientFid === 309857;
   const isFarcaster =
     context?.client?.clientFid === 1 || context?.client?.clientFid === 9152;
+
+  // Set mounted state after hydration
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   // Signal frame is ready (CRITICAL for Mini-Apps)
   useEffect(() => {
@@ -106,8 +114,8 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-black text-white">
-      {/* Platform indicator (dev only) */}
-      {process.env.NODE_ENV === 'development' && (
+      {/* Platform indicator (dev only) - only render after mount to avoid hydration mismatch */}
+      {isMounted && process.env.NODE_ENV === 'development' && (
         <div className="fixed top-0 left-0 bg-purple-600 px-3 py-1 text-xs z-50 rounded-br-lg">
           {isBaseApp ? '🟦 Base App' : isFarcaster ? '🟪 Farcaster' : '🌐 Web'}
         </div>
@@ -170,7 +178,7 @@ export default function HomePage() {
           Built for Base App & Farcaster • Gasless transactions powered by Base Paymaster
         </p>
         <p className="text-gray-700 text-xs mt-2">
-          {address ? (
+          {isMounted && address ? (
             <>
               Connected: {address.slice(0, 6)}...{address.slice(-4)}
             </>

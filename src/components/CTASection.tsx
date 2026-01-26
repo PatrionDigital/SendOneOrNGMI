@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   Transaction,
   TransactionButton,
@@ -22,13 +22,13 @@ export function CTASection() {
   const { address, isConnected } = useAccount();
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
+  const [isMounted, setIsMounted] = useState(false);
 
-  // Get window size for confetti
-  useState(() => {
-    if (typeof window !== 'undefined') {
-      setWindowSize({ width: window.innerWidth, height: window.innerHeight });
-    }
-  });
+  // Set mounted state and get window size after hydration
+  useEffect(() => {
+    setIsMounted(true);
+    setWindowSize({ width: window.innerWidth, height: window.innerHeight });
+  }, []);
 
   const contracts = [
     {
@@ -76,8 +76,15 @@ export function CTASection() {
         <span className="text-green-400 font-semibold">No gas fees. No downloads. Pure chaos.</span>
       </p>
 
-      {/* CTA Button */}
-      {!isConnected ? (
+      {/* CTA Button - only render wallet-dependent UI after mount to avoid hydration mismatch */}
+      {!isMounted ? (
+        <button
+          disabled
+          className="!bg-green-500 !text-black !text-xl sm:!text-2xl !py-5 sm:!py-6 !px-10 sm:!px-12 !font-black !rounded-xl opacity-50"
+        >
+          Loading...
+        </button>
+      ) : !isConnected ? (
         <Wallet>
           <ConnectWallet className="!bg-green-500 !text-black hover:!bg-green-400 !text-xl sm:!text-2xl !py-5 sm:!py-6 !px-10 sm:!px-12 !font-black !rounded-xl transform hover:scale-105 transition-all shadow-xl shadow-green-500/30">
             <span className="flex items-center gap-2">
@@ -111,7 +118,7 @@ export function CTASection() {
       </p>
 
       {/* Connected address indicator */}
-      {isConnected && address && (
+      {isMounted && isConnected && address && (
         <p className="mt-4 text-gray-600 text-xs font-mono">
           Connected: {address.slice(0, 6)}...{address.slice(-4)}
         </p>
