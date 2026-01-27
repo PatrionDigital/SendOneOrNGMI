@@ -1,51 +1,68 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  parseWebhookEvent,
+  verifyAppKeyWithNeynar,
+} from '@farcaster/miniapp-node';
+import {
+  saveNotificationToken,
+  deleteNotificationToken,
+} from '@/lib/notifications';
 
 /**
  * Webhook endpoint for Farcaster Mini-App events
- * Handles notifications and other frame events
+ * Handles notification token management
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const requestJson = await request.json();
 
-    // Log webhook events for debugging
-    console.log("Webhook received:", JSON.stringify(body, null, 2));
+    // Log raw webhook for debugging
+    console.log('Webhook received:', JSON.stringify(requestJson, null, 2));
+
+    // Parse and verify the webhook event
+    let data;
+    try {
+      data = await parseWebhookEvent(requestJson, verifyAppKeyWithNeynar);
+    } catch (parseError) {
+      console.error('Failed to parse webhook event:', parseError);
+      // Still return 200 to prevent retries for invalid events
+      return NextResponse.json({ success: false, error: 'Invalid event' });
+    }
+
+    const { fid, appFid, event } = data;
+    console.log(`Webhook event: ${event.event} for fid:${fid} appFid:${appFid}`);
 
     // Handle different event types
-    const { event } = body;
-
-    switch (event) {
-      case "frame_added":
-        // User added the mini-app
-        console.log("User added mini-app:", body.fid);
+    switch (event.event) {
+      case 'miniapp_added':
+      case 'notifications_enabled':
+        // Store the notification token
+        if (event.notificationDetails) {
+          await saveNotificationToken(fid, appFid, {
+            url: event.notificationDetails.url,
+            token: event.notificationDetails.token,
+          });
+          console.log(`Saved notification token for fid:${fid}`);
+        }
         break;
 
-      case "frame_removed":
-        // User removed the mini-app
-        console.log("User removed mini-app:", body.fid);
-        break;
-
-      case "notifications_enabled":
-        // User enabled notifications
-        console.log("Notifications enabled for:", body.fid);
-        break;
-
-      case "notifications_disabled":
-        // User disabled notifications
-        console.log("Notifications disabled for:", body.fid);
+      case 'miniapp_removed':
+      case 'notifications_disabled':
+        // Remove the notification token
+        await deleteNotificationToken(fid, appFid);
+        console.log(`Removed notification token for fid:${fid}`);
         break;
 
       default:
-        console.log("Unknown webhook event:", event);
+        console.log('Unknown webhook event:', event.event);
     }
 
+    // Must return 200 quickly to avoid timeout
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("Webhook error:", error);
-    return NextResponse.json(
-      { error: "Webhook processing failed" },
-      { status: 500 }
-    );
+    console.error('Webhook error:', error);
+    // Return 200 anyway to prevent endless retries
+    return NextResponse.json({ success: false, error: 'Internal error' });
   }
 }
 
@@ -54,7 +71,7 @@ export async function POST(request: NextRequest) {
  */
 export async function GET() {
   return NextResponse.json({
-    status: "ok",
-    message: "Webhook endpoint is running",
+    status: 'ok',
+    message: 'Webhook endpoint is running',
   });
 }
