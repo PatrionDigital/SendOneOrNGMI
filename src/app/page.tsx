@@ -16,6 +16,7 @@ import {
   EndGameButton,
   GameEndedBanner,
   ShareButton,
+  AddAppModal,
 } from '@/components';
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
 
@@ -30,10 +31,20 @@ export default function HomePage() {
   // Track if component has mounted (prevents hydration mismatch)
   const [isMounted, setIsMounted] = useState(false);
 
+  // Track if user has dismissed the add app modal this session
+  const [hasClosedAddModal, setHasClosedAddModal] = useState(false);
+
   // Platform detection for UX customization
   const isBaseApp = context?.client?.clientFid === 309857;
   const isFarcaster =
     context?.client?.clientFid === 1 || context?.client?.clientFid === 9152;
+  const isInMiniApp = isBaseApp || isFarcaster;
+
+  // Check if app is added (for showing add app modal)
+  const isAppAdded = context?.client?.added ?? false;
+
+  // Show add app modal if: in miniapp context, app not added, user hasn't dismissed it
+  const showAddAppModal = isMounted && isInMiniApp && !isAppAdded && !hasClosedAddModal;
 
   // Set mounted state after hydration
   useEffect(() => {
@@ -142,6 +153,12 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-black text-white">
+      {/* Add App Modal - prompts users to add app for notifications */}
+      <AddAppModal
+        isOpen={showAddAppModal}
+        onClose={() => setHasClosedAddModal(true)}
+      />
+
       {/* Platform indicator (dev only) - only render after mount to avoid hydration mismatch */}
       {isMounted && process.env.NODE_ENV === 'development' && (
         <div className="fixed top-0 left-0 bg-purple-600 px-3 py-1 text-xs z-50 rounded-br-lg">
