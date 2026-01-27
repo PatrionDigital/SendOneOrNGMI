@@ -7,8 +7,9 @@
 export const BASE_CHAIN_ID = 8453;
 
 // Contract address - Base Mainnet USDC version
-// Must be set via NEXT_PUBLIC_CONTRACT_ADDRESS env var
-export const CONTRACT_ADDRESS = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS as `0x${string}`;
+// Fallback to deployed mainnet address if env var not set
+export const CONTRACT_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ||
+  '0xF5a9C9775aDD9Ce9F60df53356308b9F5A8257E4') as `0x${string}`;
 
 // USDC token addresses
 export const USDC_ADDRESS_SEPOLIA = '0x036CbD53842c5426634e7929541eC2318f3dCF7e' as `0x${string}`;
