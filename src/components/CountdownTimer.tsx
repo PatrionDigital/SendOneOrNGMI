@@ -58,7 +58,7 @@ export function CountdownTimer({ timeRemaining }: CountdownTimerProps) {
   const isCritical = timeRemaining < 120;
 
   return (
-    <div className="relative py-16 sm:py-20 bg-gradient-to-b from-black via-green-950/20 to-black overflow-hidden">
+    <div className="relative py-10 sm:py-12 bg-gradient-to-b from-black via-green-950/20 to-black overflow-hidden">
       {/* Animated background glow */}
       <div
         className={`absolute inset-0 blur-3xl transition-colors duration-500 ${

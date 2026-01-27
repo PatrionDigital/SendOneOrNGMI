@@ -11,3 +11,4 @@ export { EndGameButton } from "./EndGameButton";
 export { GameEndedBanner } from "./GameEndedBanner";
 export { ShareButton } from "./ShareButton";
 export { AddAppModal } from "./AddAppModal";
+export { DisclaimerModal } from "./DisclaimerModal";

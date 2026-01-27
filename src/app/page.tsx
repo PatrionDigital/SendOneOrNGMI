@@ -17,6 +17,7 @@ import {
   GameEndedBanner,
   ShareButton,
   AddAppModal,
+  DisclaimerModal,
 } from '@/components';
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
 
@@ -33,6 +34,9 @@ export default function HomePage() {
 
   // Track if user has dismissed the add app modal this session
   const [hasClosedAddModal, setHasClosedAddModal] = useState(false);
+
+  // Disclaimer modal state
+  const [showDisclaimer, setShowDisclaimer] = useState(false);
 
   // Platform detection for UX customization
   const isBaseApp = context?.client?.clientFid === 309857;
@@ -222,20 +226,23 @@ export default function HomePage() {
         </>
       )}
 
+      {/* Disclaimer Modal */}
+      <DisclaimerModal
+        isOpen={showDisclaimer}
+        onClose={() => setShowDisclaimer(false)}
+      />
+
       {/* Footer */}
       <footer className="container mx-auto px-4 py-8 text-center border-t border-gray-800 mt-12">
         <p className="text-gray-600 text-sm">
           Built for Base App & Farcaster • Gasless transactions powered by Base Paymaster
         </p>
-        <p className="text-gray-700 text-xs mt-2">
-          {isMounted && address ? (
-            <>
-              Connected: {address.slice(0, 6)}...{address.slice(-4)}
-            </>
-          ) : (
-            'Connect wallet to play'
-          )}
-        </p>
+        <button
+          onClick={() => setShowDisclaimer(true)}
+          className="text-gray-600 hover:text-gray-400 text-xs mt-2 underline underline-offset-2 transition-colors"
+        >
+          Use at your own risk. View disclaimer.
+        </button>
       </footer>
     </div>
   );
