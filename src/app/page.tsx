@@ -237,6 +237,15 @@ export default function HomePage() {
         <p className="text-gray-600 text-sm">
           Built for Base App & Farcaster • Gasless transactions powered by Base Paymaster
         </p>
+        <a
+          href={`https://basescan.org/address/${CONTRACT_ADDRESS}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-gray-600 hover:text-green-400 text-xs mt-2 font-mono inline-block transition-colors"
+        >
+          Contract: {CONTRACT_ADDRESS.slice(0, 6)}...{CONTRACT_ADDRESS.slice(-4)}
+        </a>
+        <br />
         <button
           onClick={() => setShowDisclaimer(true)}
           className="text-gray-600 hover:text-gray-400 text-xs mt-2 underline underline-offset-2 transition-colors"
