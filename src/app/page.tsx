@@ -4,7 +4,7 @@
 // that cannot be prerendered during static generation
 export const dynamic = 'force-dynamic';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useMiniKit } from '@coinbase/onchainkit/minikit';
 import { useAccount, useReadContract } from 'wagmi';
 import {
@@ -19,8 +19,15 @@ import {
   AddAppModal,
   DisclaimerModal,
 } from '@/components';
-import { CONTRACT_ADDRESS, CONTRACT_ABI, BASE_CHAIN_ID } from '@/lib/contract';
+import { CONTRACT_ADDRESS, CONTRACT_ABI, BASE_CHAIN_ID, QUEUE_SIZE } from '@/lib/contract';
 import { sdk } from '@farcaster/miniapp-sdk';
+
+interface LastGameStats {
+  potValue: string;
+  payoutPerWinner: string;
+  winnerCount: number;
+  endedAt: number;
+}
 
 /**
  * Main page component for Send $1 or NGMI Mini-App
@@ -38,6 +45,10 @@ export default function HomePage() {
 
   // Disclaimer modal state
   const [showDisclaimer, setShowDisclaimer] = useState(false);
+
+  // Last game stats from Redis
+  const [lastGameStats, setLastGameStats] = useState<LastGameStats | null>(null);
+  const hasStoredStats = useRef(false);
 
   // Platform detection for UX customization
   const isBaseApp = context?.client?.clientFid === 309857;
@@ -68,7 +79,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'getTimeRemaining',
-    chainId: BASE_CHAIN_ID, // Base Sepolia
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 10000 },
   });
 
@@ -148,6 +159,80 @@ export default function HomePage() {
   const safeEstimatedPayout = estimatedPayout ?? BigInt(0);
   const safeQueue: readonly `0x${string}`[] = Array.isArray(queue) ? queue : [];
 
+  // Calculate winner count from queue
+  const winnerCount = safeQueue.filter(
+    (addr) => addr !== '0x0000000000000000000000000000000000000000'
+  ).length;
+
+  // Store last game stats to Redis
+  const storeLastGameStats = useCallback(async (pot: bigint, payout: bigint, winners: number) => {
+    try {
+      const response = await fetch('/api/game/last-stats', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          potValue: pot.toString(),
+          payoutPerWinner: payout.toString(),
+          winnerCount: winners,
+        }),
+      });
+      if (response.ok) {
+        console.log('Stored last game stats');
+        const data = await response.json();
+        setLastGameStats(data.stats);
+      }
+    } catch (error) {
+      console.error('Failed to store last game stats:', error);
+    }
+  }, []);
+
+  // Fetch last game stats from Redis
+  const fetchLastGameStats = useCallback(async () => {
+    try {
+      const response = await fetch('/api/game/last-stats');
+      if (response.ok) {
+        const data = await response.json();
+        if (data.stats) {
+          setLastGameStats(data.stats);
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch last game stats:', error);
+    }
+  }, []);
+
+  // When game ends with pot > 0, store the stats
+  useEffect(() => {
+    if (gameEnded && safePotValue > BigInt(0) && !hasStoredStats.current) {
+      hasStoredStats.current = true;
+      storeLastGameStats(safePotValue, safeEstimatedPayout, winnerCount);
+    }
+    // Reset flag when game is active again
+    if (!gameEnded) {
+      hasStoredStats.current = false;
+    }
+  }, [gameEnded, safePotValue, safeEstimatedPayout, winnerCount, storeLastGameStats]);
+
+  // Fetch last game stats when game ended and pot is 0 (payout complete)
+  useEffect(() => {
+    if (gameEnded && safePotValue === BigInt(0) && !lastGameStats) {
+      fetchLastGameStats();
+    }
+  }, [gameEnded, safePotValue, lastGameStats, fetchLastGameStats]);
+
+  // Determine which values to display in GameEndedBanner
+  const displayPotValue = safePotValue > BigInt(0)
+    ? safePotValue
+    : lastGameStats
+      ? BigInt(lastGameStats.potValue)
+      : BigInt(0);
+
+  const displayEstimatedPayout = safePotValue > BigInt(0)
+    ? safeEstimatedPayout
+    : lastGameStats
+      ? BigInt(lastGameStats.payoutPerWinner)
+      : BigInt(0);
+
   // Calculate user's position in queue (for share functionality)
   const userQueuePosition = address
     ? safeQueue
@@ -214,8 +299,8 @@ export default function HomePage() {
         <>
           {/* Game ended UI */}
           <GameEndedBanner
-            potValue={safePotValue}
-            estimatedPayout={safeEstimatedPayout}
+            potValue={displayPotValue}
+            estimatedPayout={displayEstimatedPayout}
           />
 
           <CTASection gameEnded={true} payoutComplete={safePotValue === BigInt(0)} />
