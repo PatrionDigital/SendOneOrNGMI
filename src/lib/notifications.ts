@@ -123,7 +123,9 @@ export async function sendNotification(
       }),
     });
 
-    const result = await response.json();
+    const responseData = await response.json();
+    // Handle nested result format from Farcaster API
+    const result = responseData.result || responseData;
 
     // Check for invalid tokens and clean them up
     if (result.invalidTokens?.includes(details.token)) {
@@ -192,7 +194,9 @@ export async function sendNotificationToAll(
           }),
         });
 
-        const result = await response.json();
+        const responseData = await response.json();
+        // Handle nested result format from Farcaster API
+        const result = responseData.result || responseData;
 
         sent += result.successfulTokens?.length || 0;
         failed += (result.invalidTokens?.length || 0) + (result.rateLimitedTokens?.length || 0);
