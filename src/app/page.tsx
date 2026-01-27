@@ -19,7 +19,7 @@ import {
   AddAppModal,
   DisclaimerModal,
 } from '@/components';
-import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
+import { CONTRACT_ADDRESS, CONTRACT_ABI, BASE_CHAIN_ID } from '@/lib/contract';
 
 /**
  * Main page component for Send $1 or NGMI Mini-App
@@ -67,7 +67,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'getTimeRemaining',
-    chainId: 84532, // Base Sepolia
+    chainId: BASE_CHAIN_ID, // Base Sepolia
     query: { refetchInterval: 10000 },
   });
 
@@ -96,7 +96,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'getCurrentQueuePositions',
-    chainId: 84532,
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 5000 },
   });
 
@@ -104,7 +104,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'totalPotValue',
-    chainId: 84532,
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 5000 },
   });
 
@@ -112,7 +112,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'totalEntries',
-    chainId: 84532,
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 5000 },
   });
 
@@ -120,7 +120,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'getEstimatedPayout',
-    chainId: 84532,
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 5000 },
   });
 
@@ -128,7 +128,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'canEndGame',
-    chainId: 84532,
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 5000 },
   });
 
@@ -136,7 +136,7 @@ export default function HomePage() {
     address: CONTRACT_ADDRESS,
     abi: CONTRACT_ABI,
     functionName: 'gameEnded',
-    chainId: 84532,
+    chainId: BASE_CHAIN_ID,
     query: { refetchInterval: 5000 },
   });
 

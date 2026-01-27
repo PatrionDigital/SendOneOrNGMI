@@ -11,10 +11,8 @@ import {
   USDC_ADDRESS,
   ERC20_ABI,
   ENTRY_FEE_USDC,
+  BASE_CHAIN_ID,
 } from '@/lib/contract';
-
-// Base Sepolia chain ID - hardcoded to avoid any import issues
-const BASE_SEPOLIA_CHAIN_ID = 84532;
 
 interface CTASectionProps {
   gameEnded?: boolean;
@@ -47,7 +45,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     abi: ERC20_ABI,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
-    chainId: BASE_SEPOLIA_CHAIN_ID,
+    chainId: BASE_CHAIN_ID,
     query: {
       enabled: !!address,
     },
@@ -81,7 +79,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
         abi: ERC20_ABI,
         functionName: 'approve',
         args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-        chainId: BASE_SEPOLIA_CHAIN_ID,
+        chainId: BASE_CHAIN_ID,
       });
 
       // Wait for approve to be mined
@@ -94,7 +92,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
         address: CONTRACT_ADDRESS,
         abi: CONTRACT_ABI,
         functionName: 'sendOne',
-        chainId: BASE_SEPOLIA_CHAIN_ID,
+        chainId: BASE_CHAIN_ID,
       });
 
       // Wait for sendOne to be mined
@@ -138,7 +136,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
         abi: ERC20_ABI,
         functionName: 'approve',
         args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-        chainId: BASE_SEPOLIA_CHAIN_ID,
+        chainId: BASE_CHAIN_ID,
       });
 
       // Wait for approve to be mined
@@ -151,7 +149,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
         address: CONTRACT_ADDRESS,
         abi: CONTRACT_ABI,
         functionName: 'restartGame',
-        chainId: BASE_SEPOLIA_CHAIN_ID,
+        chainId: BASE_CHAIN_ID,
       });
 
       // Wait for restartGame to be mined

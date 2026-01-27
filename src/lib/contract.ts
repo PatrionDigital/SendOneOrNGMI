@@ -3,17 +3,19 @@
  * Updated for USDC payments (6 decimals)
  */
 
-// Contract address - Base Sepolia USDC version
-// Fallback to hardcoded address if env var not set
-export const CONTRACT_ADDRESS = (process.env.NEXT_PUBLIC_CONTRACT_ADDRESS ||
-  '0xe1aab1Bb25d29F1Cb909234244B6BAdE490EaF73') as `0x${string}`;
+// Chain ID for Base Mainnet
+export const BASE_CHAIN_ID = 8453;
+
+// Contract address - Base Mainnet USDC version
+// Must be set via NEXT_PUBLIC_CONTRACT_ADDRESS env var
+export const CONTRACT_ADDRESS = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS as `0x${string}`;
 
 // USDC token addresses
 export const USDC_ADDRESS_SEPOLIA = '0x036CbD53842c5426634e7929541eC2318f3dCF7e' as `0x${string}`;
 export const USDC_ADDRESS_MAINNET = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' as `0x${string}`;
 
-// Use Sepolia USDC for now (change to MAINNET for production)
-export const USDC_ADDRESS = USDC_ADDRESS_SEPOLIA;
+// Use Base Mainnet USDC for production
+export const USDC_ADDRESS = USDC_ADDRESS_MAINNET;
 
 // Standard ERC20 ABI for USDC approve function
 export const ERC20_ABI = [
