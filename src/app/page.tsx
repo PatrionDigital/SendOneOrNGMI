@@ -217,7 +217,7 @@ export default function HomePage() {
             estimatedPayout={safeEstimatedPayout}
           />
 
-          <CTASection gameEnded={true} />
+          <CTASection gameEnded={true} payoutComplete={safePotValue === BigInt(0)} />
 
           <LiveQueue queue={safeQueue} />
 
