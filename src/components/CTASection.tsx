@@ -82,11 +82,17 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
         chainId: BASE_CHAIN_ID,
       });
 
-      // Wait for approve to be mined
+      // Wait for approve to be mined with at least 1 confirmation
       setTxStatus('Waiting for approval...');
-      await waitForTransactionReceipt(config, { hash: approveHash });
+      await waitForTransactionReceipt(config, {
+        hash: approveHash,
+        confirmations: 1,
+      });
 
-      // Step 2: Send One (enter game) on Base Sepolia
+      // Small delay to ensure approval is indexed
+      await new Promise(resolve => setTimeout(resolve, 2000));
+
+      // Step 2: Send One (enter game)
       setTxStatus('Confirm entry in wallet...');
       const sendOneHash = await writeContractAsync({
         address: CONTRACT_ADDRESS,
@@ -139,9 +145,15 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
         chainId: BASE_CHAIN_ID,
       });
 
-      // Wait for approve to be mined
+      // Wait for approve to be mined with at least 1 confirmation
       setTxStatus('Waiting for approval...');
-      await waitForTransactionReceipt(config, { hash: approveHash });
+      await waitForTransactionReceipt(config, {
+        hash: approveHash,
+        confirmations: 1,
+      });
+
+      // Small delay to ensure approval is indexed
+      await new Promise(resolve => setTimeout(resolve, 2000));
 
       // Step 2: Restart Game (pays 1 USDC, becomes first player)
       setTxStatus('Starting new game...');
