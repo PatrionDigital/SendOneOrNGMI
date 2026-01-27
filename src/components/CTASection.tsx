@@ -18,13 +18,14 @@ const BASE_SEPOLIA_CHAIN_ID = 84532;
 
 interface CTASectionProps {
   gameEnded?: boolean;
+  payoutComplete?: boolean; // true when totalPotValue == 0 after game ended
 }
 
 /**
  * Main call-to-action section with the "Send $1" button
  * Uses wagmi useWriteContract for Farcaster-compatible transactions
  */
-export function CTASection({ gameEnded = false }: CTASectionProps) {
+export function CTASection({ gameEnded = false, payoutComplete = false }: CTASectionProps) {
   const { address, isConnected } = useAccount();
   const config = useConfig();
   const [showConfetti, setShowConfetti] = useState(false);
@@ -117,8 +118,66 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
     }
   }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance]);
 
+  // Handler for restarting the game (pays 1 USDC, becomes first player)
+  const handleRestartGame = useCallback(async () => {
+    setIsProcessing(true);
+    setError(null);
+
+    // Check balance before attempting transaction
+    if (!hasEnoughUSDC) {
+      setError(`Insufficient USDC balance. You need 1 USDC but have ${formattedBalance} USDC.`);
+      setIsProcessing(false);
+      return;
+    }
+
+    try {
+      // Step 1: Approve USDC on Base Sepolia
+      setTxStatus('Approve USDC in wallet...');
+      const approveHash = await writeContractAsync({
+        address: USDC_ADDRESS,
+        abi: ERC20_ABI,
+        functionName: 'approve',
+        args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+        chainId: BASE_SEPOLIA_CHAIN_ID,
+      });
+
+      // Wait for approve to be mined
+      setTxStatus('Waiting for approval...');
+      await waitForTransactionReceipt(config, { hash: approveHash });
+
+      // Step 2: Restart Game (pays 1 USDC, becomes first player)
+      setTxStatus('Starting new game...');
+      const restartHash = await writeContractAsync({
+        address: CONTRACT_ADDRESS,
+        abi: CONTRACT_ABI,
+        functionName: 'restartGame',
+        chainId: BASE_SEPOLIA_CHAIN_ID,
+      });
+
+      // Wait for restartGame to be mined
+      setTxStatus('Creating new game...');
+      await waitForTransactionReceipt(config, { hash: restartHash });
+
+      // Success!
+      setTxStatus('');
+      setShowConfetti(true);
+      refetchBalance(); // Refresh balance after transaction
+      setTimeout(() => {
+        setShowConfetti(false);
+      }, 5000);
+
+    } catch (err: any) {
+      console.error('Restart game error:', err);
+      setError(err?.shortMessage || err?.message || 'Failed to restart game');
+    } finally {
+      setIsProcessing(false);
+      setTxStatus('');
+    }
+  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance]);
+
   const getButtonText = () => {
     if (txStatus) return txStatus.toUpperCase();
+    if (gameEnded && payoutComplete) return 'START NEW GAME 🎮';
     return 'SEND $1 OR NGMI 🚀';
   };
 
@@ -165,18 +224,18 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
             </span>
           </ConnectWallet>
         </Wallet>
-      ) : gameEnded ? (
+      ) : gameEnded && !payoutComplete ? (
         <button
           disabled
           className="bg-gray-600 text-gray-400 text-2xl sm:text-3xl py-6 sm:py-8 px-12 sm:px-16 font-black rounded-xl cursor-not-allowed opacity-50"
         >
-          GAME ENDED
+          AWAITING PAYOUT
         </button>
       ) : (
         <button
-          onClick={handleSendOne}
+          onClick={gameEnded && payoutComplete ? handleRestartGame : handleSendOne}
           disabled={isProcessing}
-          className="bg-green-500 text-black hover:bg-green-400 text-2xl sm:text-3xl py-6 sm:py-8 px-12 sm:px-16 font-black rounded-xl transform hover:scale-105 transition-all shadow-2xl shadow-green-500/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
+          className={`${gameEnded && payoutComplete ? 'bg-blue-500 hover:bg-blue-400 shadow-blue-500/50' : 'bg-green-500 hover:bg-green-400 shadow-green-500/50'} text-black text-2xl sm:text-3xl py-6 sm:py-8 px-12 sm:px-16 font-black rounded-xl transform hover:scale-105 transition-all shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none`}
         >
           {isProcessing ? (
             <span className="flex items-center justify-center gap-3">

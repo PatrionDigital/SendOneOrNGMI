@@ -404,9 +404,9 @@ contract SendOneOrNGMITest is Test {
         assertEq(game.getWinnerCount(), 100);
     }
 
-    // ============ restartGame Tests ============
+    // ============ restartGame Tests (Player-Triggered) ============
 
-    function test_RestartGame_Success() public {
+    function test_RestartGame_PlayerTriggered_Success() public {
         // Play a game
         vm.prank(player1);
         game.sendOne();
@@ -418,10 +418,113 @@ contract SendOneOrNGMITest is Test {
         // Payout
         game.batchPayout();
 
-        // Restart
+        // Player2 restarts the game by paying 1 USDC
+        uint256 player2BalanceBefore = usdc.balanceOf(player2);
+        vm.prank(player2);
         game.restartGame();
 
-        // Verify reset state
+        // Verify game is active with player2 as first entry
+        assertEq(game.gameActive(), true);
+        assertEq(game.gameEnded(), false);
+        assertEq(game.totalEntries(), 1);
+        assertEq(game.totalPotValue(), ENTRY_FEE);
+        assertEq(game.queueIndex(), 1);
+
+        // Verify player2 paid 1 USDC
+        assertEq(usdc.balanceOf(player2), player2BalanceBefore - ENTRY_FEE);
+
+        // Verify player2 is first in queue
+        address[100] memory queue = game.getCurrentQueuePositions();
+        assertEq(queue[0], player2);
+        for (uint256 i = 1; i < 100; i++) {
+            assertEq(queue[i], address(0));
+        }
+    }
+
+    function test_RestartGame_RevertGameNotEnded() public {
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.prank(player2);
+        vm.expectRevert("Game not ended yet");
+        game.restartGame();
+    }
+
+    function test_RestartGame_RevertPayoutNotComplete() public {
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+
+        // Try to restart without payout
+        vm.prank(player2);
+        vm.expectRevert("Payout not complete");
+        game.restartGame();
+    }
+
+    function test_RestartGame_RevertNoApproval() public {
+        // Play and end a game
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+        game.batchPayout();
+
+        // New player with no approval tries to restart
+        address newPlayer = address(0x777);
+        usdc.mint(newPlayer, 10 * 10**6);
+        // Note: No approval given
+
+        vm.prank(newPlayer);
+        vm.expectRevert(); // ERC20 insufficient allowance
+        game.restartGame();
+    }
+
+    function test_RestartGame_CanPlayAgain() public {
+        // First game
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+        game.batchPayout();
+
+        // Player1 restarts (pays 1 USDC, becomes first player)
+        vm.prank(player1);
+        game.restartGame();
+
+        // Player2 joins second game
+        vm.prank(player2);
+        game.sendOne();
+
+        assertEq(game.totalEntries(), 2);
+        assertEq(game.totalPotValue(), ENTRY_FEE * 2);
+
+        address[100] memory queue = game.getCurrentQueuePositions();
+        assertEq(queue[0], player1); // Restarter is first
+        assertEq(queue[1], player2); // Second player
+    }
+
+    // ============ ownerRestartGame Tests ============
+
+    function test_OwnerRestartGame_Success() public {
+        // Play a game
+        vm.prank(player1);
+        game.sendOne();
+
+        // End game
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+
+        // Payout
+        game.batchPayout();
+
+        // Owner restarts without paying
+        game.ownerRestartGame();
+
+        // Verify reset state (empty, waiting for first player)
         assertEq(game.gameActive(), true);
         assertEq(game.gameEnded(), false);
         assertEq(game.totalEntries(), 0);
@@ -435,15 +538,30 @@ contract SendOneOrNGMITest is Test {
         }
     }
 
-    function test_RestartGame_RevertGameNotEnded() public {
+    function test_OwnerRestartGame_RevertNotOwner() public {
+        // Play and end a game
+        vm.prank(player1);
+        game.sendOne();
+
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+        game.batchPayout();
+
+        // Non-owner tries to use ownerRestartGame
+        vm.prank(player1);
+        vm.expectRevert(); // OwnableUnauthorizedAccount
+        game.ownerRestartGame();
+    }
+
+    function test_OwnerRestartGame_RevertGameNotEnded() public {
         vm.prank(player1);
         game.sendOne();
 
         vm.expectRevert("Game not ended yet");
-        game.restartGame();
+        game.ownerRestartGame();
     }
 
-    function test_RestartGame_RevertPayoutNotComplete() public {
+    function test_OwnerRestartGame_RevertPayoutNotComplete() public {
         vm.prank(player1);
         game.sendOne();
 
@@ -452,30 +570,7 @@ contract SendOneOrNGMITest is Test {
 
         // Try to restart without payout
         vm.expectRevert("Payout not complete");
-        game.restartGame();
-    }
-
-    function test_RestartGame_CanPlayAgain() public {
-        // First game
-        vm.prank(player1);
-        game.sendOne();
-
-        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
-        game.endGame();
-        game.batchPayout();
-
-        // Restart
-        game.restartGame();
-
-        // Play second game
-        vm.prank(player2);
-        game.sendOne();
-
-        assertEq(game.totalEntries(), 1);
-        assertEq(game.totalPotValue(), ENTRY_FEE);
-
-        address[100] memory queue = game.getCurrentQueuePositions();
-        assertEq(queue[0], player2);
+        game.ownerRestartGame();
     }
 
     function test_BatchPayout_FewEntries() public {
