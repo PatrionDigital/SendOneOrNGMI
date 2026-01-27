@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createPublicClient, http } from 'viem';
-import { baseSepolia } from 'viem/chains';
+import { base } from 'viem/chains';
 import { redis, isRedisConfigured } from '@/lib/redis';
 import { sendNotificationToAll } from '@/lib/notifications';
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
@@ -18,7 +18,7 @@ const NOTIFICATION_THRESHOLDS = [
 
 // Create a public client for reading contract state
 const publicClient = createPublicClient({
-  chain: baseSepolia,
+  chain: base,
   transport: http(),
 });
 
