@@ -20,6 +20,7 @@ import {
   DisclaimerModal,
 } from '@/components';
 import { CONTRACT_ADDRESS, CONTRACT_ABI, BASE_CHAIN_ID } from '@/lib/contract';
+import { sdk } from '@farcaster/miniapp-sdk';
 
 /**
  * Main page component for Send $1 or NGMI Mini-App
@@ -237,14 +238,12 @@ export default function HomePage() {
         <p className="text-gray-600 text-sm">
           Built for Base App & Farcaster • Gasless transactions powered by Base Paymaster
         </p>
-        <a
-          href={`https://basescan.org/address/${CONTRACT_ADDRESS}`}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          onClick={() => sdk.actions.openUrl(`https://basescan.org/address/${CONTRACT_ADDRESS}`)}
           className="text-gray-600 hover:text-green-400 text-xs mt-2 font-mono inline-block transition-colors"
         >
           Contract: {CONTRACT_ADDRESS.slice(0, 6)}...{CONTRACT_ADDRESS.slice(-4)}
-        </a>
+        </button>
         <br />
         <button
           onClick={() => setShowDisclaimer(true)}
