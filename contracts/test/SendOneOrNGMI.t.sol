@@ -503,4 +503,80 @@ contract SendOneOrNGMITest is Test {
         assertEq(usdc.balanceOf(player2), player2BalanceBefore + expectedPayout);
         assertEq(usdc.balanceOf(address(game)), 0);
     }
+
+    // ============ 101 Players Test ============
+
+    function test_101Players_FirstPlayerGetsZero() public {
+        // Create 101 unique players
+        address[] memory players = new address[](101);
+        for (uint256 i = 0; i < 101; i++) {
+            players[i] = address(uint160(i + 1000)); // Start at 1000 to avoid conflicts
+        }
+
+        // Mint USDC and approve for all players
+        for (uint256 i = 0; i < 101; i++) {
+            usdc.mint(players[i], 10 * 10**6); // 10 USDC each
+            vm.prank(players[i]);
+            usdc.approve(address(game), type(uint256).max);
+        }
+
+        // All 101 players send $1
+        for (uint256 i = 0; i < 101; i++) {
+            vm.prank(players[i]);
+            game.sendOne();
+        }
+
+        // Verify total pot is $101
+        uint256 totalPot = 101 * ENTRY_FEE;
+        assertEq(game.totalPotValue(), totalPot);
+
+        // Verify only 100 winners (queue is capped at 100)
+        assertEq(game.getWinnerCount(), 100);
+
+        // Verify first player is NOT in the queue (pushed out by player 101)
+        address[100] memory queue = game.getCurrentQueuePositions();
+        bool firstPlayerInQueue = false;
+        for (uint256 i = 0; i < 100; i++) {
+            if (queue[i] == players[0]) {
+                firstPlayerInQueue = true;
+                break;
+            }
+        }
+        assertFalse(firstPlayerInQueue, "First player should NOT be in queue");
+
+        // End game
+        vm.warp(block.timestamp + COUNTDOWN_DURATION + 1);
+        game.endGame();
+
+        // Record balances before payout
+        uint256[] memory balancesBeforePayout = new uint256[](101);
+        for (uint256 i = 0; i < 101; i++) {
+            balancesBeforePayout[i] = usdc.balanceOf(players[i]);
+        }
+
+        // Execute payout
+        game.batchPayout();
+
+        // Calculate expected payout: $101 / 100 winners = $1.01 per winner
+        uint256 expectedPayout = totalPot / 100; // 1_010_000 (1.01 USDC)
+
+        // Verify first player (index 0) gets ZERO - they were pushed out
+        uint256 firstPlayerPayout = usdc.balanceOf(players[0]) - balancesBeforePayout[0];
+        assertEq(firstPlayerPayout, 0, "First player should get 0 payout");
+
+        // Verify last 100 players (index 1-100) each get $1.01
+        for (uint256 i = 1; i < 101; i++) {
+            uint256 playerPayout = usdc.balanceOf(players[i]) - balancesBeforePayout[i];
+            assertEq(playerPayout, expectedPayout, "Winners should get $1.01");
+        }
+
+        // Verify contract balance is now 0 (all paid out)
+        assertEq(usdc.balanceOf(address(game)), 0, "Contract should have 0 balance");
+
+        // Log summary
+        console.log("=== 101 PLAYERS TEST SUMMARY ===");
+        console.log("Total pot (USDC units):", totalPot);
+        console.log("Expected payout per winner:", expectedPayout);
+        console.log("First player payout (should be 0):", firstPlayerPayout);
+    }
 }
