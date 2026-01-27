@@ -39,12 +39,24 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     setWindowSize({ width: window.innerWidth, height: window.innerHeight });
   }, []);
 
-  // Read user's USDC balance on Base Sepolia
+  // Read user's USDC balance
   const { data: usdcBalance, refetch: refetchBalance } = useReadContract({
     address: USDC_ADDRESS,
     abi: ERC20_ABI,
     functionName: 'balanceOf',
     args: address ? [address] : undefined,
+    chainId: BASE_CHAIN_ID,
+    query: {
+      enabled: !!address,
+    },
+  });
+
+  // Read current allowance for the game contract
+  const { data: currentAllowance, refetch: refetchAllowance } = useReadContract({
+    address: USDC_ADDRESS,
+    abi: ERC20_ABI,
+    functionName: 'allowance',
+    args: address ? [address, CONTRACT_ADDRESS] : undefined,
     chainId: BASE_CHAIN_ID,
     query: {
       enabled: !!address,
@@ -72,25 +84,30 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     }
 
     try {
-      // Step 1: Approve USDC on Base Sepolia
-      setTxStatus('Approve USDC in wallet...');
-      const approveHash = await writeContractAsync({
-        address: USDC_ADDRESS,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-        chainId: BASE_CHAIN_ID,
-      });
+      // Step 1: Check current allowance and approve if needed
+      const allowance = currentAllowance as bigint | undefined;
+      const needsApproval = !allowance || allowance < ENTRY_FEE_USDC;
 
-      // Wait for approve to be mined with at least 1 confirmation
-      setTxStatus('Waiting for approval...');
-      await waitForTransactionReceipt(config, {
-        hash: approveHash,
-        confirmations: 1,
-      });
+      if (needsApproval) {
+        setTxStatus('Approve USDC in wallet...');
+        const approveHash = await writeContractAsync({
+          address: USDC_ADDRESS,
+          abi: ERC20_ABI,
+          functionName: 'approve',
+          args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+          chainId: BASE_CHAIN_ID,
+        });
 
-      // Small delay to ensure approval is indexed
-      await new Promise(resolve => setTimeout(resolve, 2000));
+        // Wait for approve to be mined with at least 1 confirmation
+        setTxStatus('Waiting for approval...');
+        await waitForTransactionReceipt(config, {
+          hash: approveHash,
+          confirmations: 1,
+        });
+
+        // Refetch allowance to confirm it's set
+        await refetchAllowance();
+      }
 
       // Step 2: Send One (enter game)
       setTxStatus('Confirm entry in wallet...');
@@ -120,7 +137,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
       setIsProcessing(false);
       setTxStatus('');
     }
-  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance]);
+  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance, currentAllowance, refetchAllowance]);
 
   // Handler for restarting the game (pays 1 USDC, becomes first player)
   const handleRestartGame = useCallback(async () => {
@@ -135,25 +152,30 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     }
 
     try {
-      // Step 1: Approve USDC on Base Sepolia
-      setTxStatus('Approve USDC in wallet...');
-      const approveHash = await writeContractAsync({
-        address: USDC_ADDRESS,
-        abi: ERC20_ABI,
-        functionName: 'approve',
-        args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-        chainId: BASE_CHAIN_ID,
-      });
+      // Step 1: Check current allowance and approve if needed
+      const allowance = currentAllowance as bigint | undefined;
+      const needsApproval = !allowance || allowance < ENTRY_FEE_USDC;
 
-      // Wait for approve to be mined with at least 1 confirmation
-      setTxStatus('Waiting for approval...');
-      await waitForTransactionReceipt(config, {
-        hash: approveHash,
-        confirmations: 1,
-      });
+      if (needsApproval) {
+        setTxStatus('Approve USDC in wallet...');
+        const approveHash = await writeContractAsync({
+          address: USDC_ADDRESS,
+          abi: ERC20_ABI,
+          functionName: 'approve',
+          args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+          chainId: BASE_CHAIN_ID,
+        });
 
-      // Small delay to ensure approval is indexed
-      await new Promise(resolve => setTimeout(resolve, 2000));
+        // Wait for approve to be mined with at least 1 confirmation
+        setTxStatus('Waiting for approval...');
+        await waitForTransactionReceipt(config, {
+          hash: approveHash,
+          confirmations: 1,
+        });
+
+        // Refetch allowance to confirm it's set
+        await refetchAllowance();
+      }
 
       // Step 2: Restart Game (pays 1 USDC, becomes first player)
       setTxStatus('Starting new game...');
@@ -183,7 +205,7 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
       setIsProcessing(false);
       setTxStatus('');
     }
-  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance]);
+  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance, currentAllowance, refetchAllowance]);
 
   const getButtonText = () => {
     if (txStatus) return txStatus.toUpperCase();
