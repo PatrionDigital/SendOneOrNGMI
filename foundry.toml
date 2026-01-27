@@ -14,12 +14,12 @@ remappings = [
 
 # Chain configurations
 [rpc_endpoints]
-base_mainnet = "${BASE_RPC_URL}"
-base_sepolia = "${BASE_SEPOLIA_RPC_URL}"
+base = "https://mainnet.base.org"
+base-sepolia = "https://sepolia.base.org"
 
 [etherscan]
-base_mainnet = { key = "${BASESCAN_API_KEY}", url = "https://api.basescan.org/api" }
-base_sepolia = { key = "${BASESCAN_API_KEY}", url = "https://api-sepolia.basescan.org/api" }
+base = { key = "${BASESCAN_API_KEY}", url = "https://api.basescan.org/api" }
+base-sepolia = { key = "${BASESCAN_API_KEY}", url = "https://api-sepolia.basescan.org/api" }
 
 [fmt]
 line_length = 100

@@ -228,9 +228,41 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
 
     /**
      * @notice Restart the game after it has ended and payouts are complete
-     * @dev Can only be called by owner after game ended and pot is empty
+     * @dev Anyone can call after game ended and pot is empty
+     *      Caller pays 1 USDC and becomes the first player in the new game
      */
-    function restartGame() external onlyOwner {
+    function restartGame() external nonReentrant {
+        require(gameEnded, "Game not ended yet");
+        require(totalPotValue == 0, "Payout not complete");
+
+        // Transfer USDC from caller - they become first player
+        usdcToken.safeTransferFrom(msg.sender, address(this), ENTRY_FEE);
+
+        // Clear winner queue
+        for (uint256 i = 0; i < QUEUE_SIZE; i++) {
+            winnerQueue[i] = address(0);
+        }
+
+        // Reset game state with caller as first entry
+        winnerQueue[0] = msg.sender;
+        queueIndex = 1;
+        totalEntries = 1;
+        totalPotValue = ENTRY_FEE;
+        userEntries[msg.sender]++;
+        userPosition[msg.sender] = 1;
+        gameActive = true;
+        gameEnded = false;
+        gameEndTime = block.timestamp + COUNTDOWN_DURATION;
+
+        emit GameRestarted(block.timestamp);
+        emit EntryAdded(msg.sender, 1, gameEndTime, totalPotValue);
+    }
+
+    /**
+     * @notice Owner-only restart without entry fee (emergency use)
+     * @dev For cases where owner needs to restart without paying
+     */
+    function ownerRestartGame() external onlyOwner {
         require(gameEnded, "Game not ended yet");
         require(totalPotValue == 0, "Payout not complete");
 
@@ -239,7 +271,7 @@ contract SendOneOrNGMI is ReentrancyGuard, Ownable {
             winnerQueue[i] = address(0);
         }
 
-        // Reset game state
+        // Reset game state (empty, waiting for first player)
         queueIndex = 0;
         totalEntries = 0;
         gameActive = true;
