@@ -101,9 +101,11 @@ describe('CountdownTimer', () => {
       expect(screen.getByText(/LESS THAN 2 MINUTES/i)).toBeInTheDocument();
     });
 
-    it('shows normal message when time > 10 minutes', () => {
+    it('shows no warning message when time > 10 minutes', () => {
       render(<CountdownTimer timeRemaining={700} />);
-      expect(screen.getByText(/Every transaction resets/i)).toBeInTheDocument();
+      // No urgent or critical warnings should be shown
+      expect(screen.queryByText(/LESS THAN 10 MINUTES/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/LESS THAN 2 MINUTES/i)).not.toBeInTheDocument();
     });
   });
 
