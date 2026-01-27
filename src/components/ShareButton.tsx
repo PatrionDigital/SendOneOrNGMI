@@ -6,14 +6,16 @@ const APP_URL = process.env.NEXT_PUBLIC_URL || 'https://send-one-or-ngmi.vercel.
 
 interface ShareButtonProps {
   position?: number;
+  url?: string;
 }
 
 /**
  * Share button that opens Farcaster cast composer
  * Uses the app URL which will show the miniapp embed with og.png image
  * @param position - User's queue position (required to enable sharing)
+ * @param url - Optional custom URL to embed (defaults to APP_URL)
  */
-export function ShareButton({ position }: ShareButtonProps) {
+export function ShareButton({ position, url }: ShareButtonProps) {
   const { composeCast } = useComposeCast();
 
   const isDisabled = !position || position === 0;
@@ -26,7 +28,7 @@ export function ShareButton({ position }: ShareButtonProps) {
 
     composeCast({
       text,
-      embeds: [APP_URL],
+      embeds: [url || APP_URL],
     });
   };
 

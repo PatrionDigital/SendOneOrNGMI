@@ -2,8 +2,8 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { Wallet, ConnectWallet } from '@coinbase/onchainkit/wallet';
-import { useAccount, useWriteContract, useConfig, useReadContract } from 'wagmi';
-import { waitForTransactionReceipt } from '@wagmi/core';
+import { useAccount, useReadContract, useSendCalls, useCallsStatus } from 'wagmi';
+import { encodeFunctionData } from 'viem';
 import Confetti from 'react-confetti';
 import {
   CONTRACT_ADDRESS,
@@ -21,17 +21,17 @@ interface CTASectionProps {
 
 /**
  * Main call-to-action section with the "Send $1" button
- * Uses wagmi useWriteContract for Farcaster-compatible transactions
+ * Uses EIP-5792 wallet_sendCalls for batched approve + entry in single confirmation
  */
 export function CTASection({ gameEnded = false, payoutComplete = false }: CTASectionProps) {
   const { address, isConnected } = useAccount();
-  const config = useConfig();
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [isMounted, setIsMounted] = useState(false);
   const [txStatus, setTxStatus] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingCallsId, setPendingCallsId] = useState<string | null>(null);
 
   // Set mounted state and get window size after hydration
   useEffect(() => {
@@ -63,8 +63,59 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     },
   });
 
-  // Use writeContractAsync for chaining transactions
-  const { writeContractAsync } = useWriteContract();
+  // EIP-5792 batch transaction hook
+  const { sendCalls, data: callsId, isPending: isSendingCalls, error: sendCallsError } = useSendCalls();
+
+  // Track batch transaction status
+  const { data: callsStatus } = useCallsStatus({
+    id: pendingCallsId || '',
+    query: {
+      enabled: !!pendingCallsId,
+      refetchInterval: 1000, // Poll every second
+    },
+  });
+
+  // Handle calls status changes
+  useEffect(() => {
+    if (!pendingCallsId || !callsStatus) return;
+
+    // Status codes: 'pending' | 'success' | 'failure'
+    if (callsStatus.status === 'success') {
+      // Success!
+      setTxStatus('');
+      setIsProcessing(false);
+      setPendingCallsId(null);
+      setShowConfetti(true);
+      refetchBalance();
+      refetchAllowance();
+      setTimeout(() => setShowConfetti(false), 5000);
+    } else if (callsStatus.status === 'failure') {
+      // Transaction failed
+      setError('Transaction failed');
+      setIsProcessing(false);
+      setTxStatus('');
+      setPendingCallsId(null);
+    }
+  }, [callsStatus, pendingCallsId, refetchBalance, refetchAllowance]);
+
+  // Handle callsId when returned from sendCalls
+  useEffect(() => {
+    if (callsId?.id) {
+      setPendingCallsId(callsId.id);
+      setTxStatus('Confirming transaction...');
+    }
+  }, [callsId]);
+
+  // Handle sendCalls errors
+  useEffect(() => {
+    if (sendCallsError) {
+      console.error('Send calls error:', sendCallsError);
+      setError(sendCallsError.message || 'Transaction failed');
+      setIsProcessing(false);
+      setTxStatus('');
+      setPendingCallsId(null);
+    }
+  }, [sendCallsError]);
 
   // Check if user has enough USDC (1 USDC = 1000000 units with 6 decimals)
   const hasEnoughUSDC = usdcBalance !== undefined && BigInt(usdcBalance as bigint) >= ENTRY_FEE_USDC;
@@ -72,9 +123,37 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     ? (Number(usdcBalance as bigint) / 1_000_000).toFixed(2)
     : '0.00';
 
+  // Build batch calls for approve + action
+  const buildCalls = useCallback((actionFunctionName: 'sendOne' | 'restartGame') => {
+    const allowance = currentAllowance as bigint | undefined;
+    const needsApproval = !allowance || allowance < ENTRY_FEE_USDC;
+
+    const calls: { to: `0x${string}`; data: `0x${string}` }[] = [];
+
+    // Add approve call if needed
+    if (needsApproval) {
+      const approveData = encodeFunctionData({
+        abi: ERC20_ABI,
+        functionName: 'approve',
+        args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+      });
+      calls.push({ to: USDC_ADDRESS, data: approveData });
+    }
+
+    // Add the main action call
+    const actionData = encodeFunctionData({
+      abi: CONTRACT_ABI,
+      functionName: actionFunctionName,
+    });
+    calls.push({ to: CONTRACT_ADDRESS, data: actionData });
+
+    return calls;
+  }, [currentAllowance]);
+
   const handleSendOne = useCallback(async () => {
     setIsProcessing(true);
     setError(null);
+    setPendingCallsId(null);
 
     // Check balance before attempting transaction
     if (!hasEnoughUSDC) {
@@ -84,65 +163,29 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     }
 
     try {
-      // Step 1: Check current allowance and approve if needed
-      const allowance = currentAllowance as bigint | undefined;
-      const needsApproval = !allowance || allowance < ENTRY_FEE_USDC;
+      const calls = buildCalls('sendOne');
+      const needsApproval = calls.length > 1;
 
-      if (needsApproval) {
-        setTxStatus('Approve USDC in wallet...');
-        const approveHash = await writeContractAsync({
-          address: USDC_ADDRESS,
-          abi: ERC20_ABI,
-          functionName: 'approve',
-          args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-          chainId: BASE_CHAIN_ID,
-        });
+      setTxStatus(needsApproval ? 'Approve & enter in wallet...' : 'Confirm entry in wallet...');
 
-        // Wait for approve to be mined with at least 1 confirmation
-        setTxStatus('Waiting for approval...');
-        await waitForTransactionReceipt(config, {
-          hash: approveHash,
-          confirmations: 1,
-        });
-
-        // Refetch allowance to confirm it's set
-        await refetchAllowance();
-      }
-
-      // Step 2: Send One (enter game)
-      setTxStatus('Confirm entry in wallet...');
-      const sendOneHash = await writeContractAsync({
-        address: CONTRACT_ADDRESS,
-        abi: CONTRACT_ABI,
-        functionName: 'sendOne',
+      sendCalls({
+        calls,
         chainId: BASE_CHAIN_ID,
       });
-
-      // Wait for sendOne to be mined
-      setTxStatus('Entering game...');
-      await waitForTransactionReceipt(config, { hash: sendOneHash });
-
-      // Success!
-      setTxStatus('');
-      setShowConfetti(true);
-      refetchBalance(); // Refresh balance after transaction
-      setTimeout(() => {
-        setShowConfetti(false);
-      }, 5000);
-
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Transaction error:', err);
-      setError(err?.shortMessage || err?.message || 'Transaction failed');
-    } finally {
+      const errorMessage = err instanceof Error ? err.message : 'Transaction failed';
+      setError(errorMessage);
       setIsProcessing(false);
       setTxStatus('');
     }
-  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance, currentAllowance, refetchAllowance]);
+  }, [hasEnoughUSDC, formattedBalance, buildCalls, sendCalls]);
 
   // Handler for restarting the game (pays 1 USDC, becomes first player)
   const handleRestartGame = useCallback(async () => {
     setIsProcessing(true);
     setError(null);
+    setPendingCallsId(null);
 
     // Check balance before attempting transaction
     if (!hasEnoughUSDC) {
@@ -152,60 +195,23 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
     }
 
     try {
-      // Step 1: Check current allowance and approve if needed
-      const allowance = currentAllowance as bigint | undefined;
-      const needsApproval = !allowance || allowance < ENTRY_FEE_USDC;
+      const calls = buildCalls('restartGame');
+      const needsApproval = calls.length > 1;
 
-      if (needsApproval) {
-        setTxStatus('Approve USDC in wallet...');
-        const approveHash = await writeContractAsync({
-          address: USDC_ADDRESS,
-          abi: ERC20_ABI,
-          functionName: 'approve',
-          args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-          chainId: BASE_CHAIN_ID,
-        });
+      setTxStatus(needsApproval ? 'Approve & start game...' : 'Starting new game...');
 
-        // Wait for approve to be mined with at least 1 confirmation
-        setTxStatus('Waiting for approval...');
-        await waitForTransactionReceipt(config, {
-          hash: approveHash,
-          confirmations: 1,
-        });
-
-        // Refetch allowance to confirm it's set
-        await refetchAllowance();
-      }
-
-      // Step 2: Restart Game (pays 1 USDC, becomes first player)
-      setTxStatus('Starting new game...');
-      const restartHash = await writeContractAsync({
-        address: CONTRACT_ADDRESS,
-        abi: CONTRACT_ABI,
-        functionName: 'restartGame',
+      sendCalls({
+        calls,
         chainId: BASE_CHAIN_ID,
       });
-
-      // Wait for restartGame to be mined
-      setTxStatus('Creating new game...');
-      await waitForTransactionReceipt(config, { hash: restartHash });
-
-      // Success!
-      setTxStatus('');
-      setShowConfetti(true);
-      refetchBalance(); // Refresh balance after transaction
-      setTimeout(() => {
-        setShowConfetti(false);
-      }, 5000);
-
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Restart game error:', err);
-      setError(err?.shortMessage || err?.message || 'Failed to restart game');
-    } finally {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to restart game';
+      setError(errorMessage);
       setIsProcessing(false);
       setTxStatus('');
     }
-  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance, currentAllowance, refetchAllowance]);
+  }, [hasEnoughUSDC, formattedBalance, buildCalls, sendCalls]);
 
   const getButtonText = () => {
     if (txStatus) return txStatus.toUpperCase();
@@ -266,10 +272,10 @@ export function CTASection({ gameEnded = false, payoutComplete = false }: CTASec
       ) : (
         <button
           onClick={gameEnded && payoutComplete ? handleRestartGame : handleSendOne}
-          disabled={isProcessing}
+          disabled={isProcessing || isSendingCalls}
           className={`${gameEnded && payoutComplete ? 'bg-blue-500 hover:bg-blue-400 shadow-blue-500/50' : 'bg-green-500 hover:bg-green-400 shadow-green-500/50'} text-black text-2xl sm:text-3xl py-6 sm:py-8 px-12 sm:px-16 font-black rounded-xl transform hover:scale-105 transition-all shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none`}
         >
-          {isProcessing ? (
+          {isProcessing || isSendingCalls ? (
             <span className="flex items-center justify-center gap-3">
               <svg className="animate-spin h-6 w-6" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
