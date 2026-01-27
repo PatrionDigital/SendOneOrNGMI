@@ -50,6 +50,39 @@ export async function GET() {
  * Stores the current game's stats when it ends
  * Body: { potValue: string, payoutPerWinner: string, winnerCount: number }
  */
+/**
+ * DELETE /api/game/last-stats
+ * Clears the last game stats from Redis (for testing/dev purposes)
+ */
+export async function DELETE() {
+  if (!isRedisConfigured()) {
+    return NextResponse.json({
+      error: 'Redis not configured',
+    }, { status: 500 });
+  }
+
+  try {
+    await redis.del(REDIS_KEY);
+    console.log('Cleared last game stats');
+
+    return NextResponse.json({
+      success: true,
+      message: 'Last game stats cleared',
+    });
+  } catch (error) {
+    console.error('Error clearing last game stats:', error);
+    return NextResponse.json({
+      error: 'Failed to clear stats',
+      details: String(error),
+    }, { status: 500 });
+  }
+}
+
+/**
+ * POST /api/game/last-stats
+ * Stores the current game's stats when it ends
+ * Body: { potValue: string, payoutPerWinner: string, winnerCount: number }
+ */
 export async function POST(request: NextRequest) {
   if (!isRedisConfigured()) {
     return NextResponse.json({
