@@ -12,19 +12,22 @@ This document defines all data structures, contract state, TypeScript types, and
 
 | Constant | Type | Value | Description |
 |----------|------|-------|-------------|
-| `ENTRY_FEE` | uint256 | 0.001 ether | Cost to enter the game (~$1) |
+| `ENTRY_FEE` | uint256 | 1_000_000 | Cost to enter (1 USDC with 6 decimals) |
 | `QUEUE_SIZE` | uint256 | 100 | Number of winners |
 | `COUNTDOWN_DURATION` | uint256 | 2520 (42 min) | Timer duration in seconds |
 
 ### State Variables
 
 ```solidity
+// Token
+IERC20 public immutable usdcToken;    // USDC token contract
+
 // Core game state
 address[100] public winnerQueue;      // Circular buffer of last 100 entrants
 uint256 public queueIndex;            // Current position in circular buffer (0-99)
 uint256 public totalEntries;          // Lifetime total entries (never resets)
 uint256 public gameEndTime;           // Unix timestamp when game ends
-uint256 public totalPotValue;         // Total ETH in pot (wei)
+uint256 public totalPotValue;         // Total USDC in pot (6 decimals)
 bool public gameActive;               // Whether new entries are accepted
 bool public gameEnded;                // Whether game has been ended + payout ready
 
@@ -87,8 +90,7 @@ export const CONTRACT_ADDRESS = process.env
   .NEXT_PUBLIC_CONTRACT_ADDRESS as `0x${string}`;
 
 // Constants (match contract)
-export const ENTRY_FEE_ETH = 0.001;
-export const ENTRY_FEE_WEI = BigInt(1000000000000000); // 0.001 * 10^18
+export const ENTRY_FEE = 1_000_000n; // 1 USDC (6 decimals)
 export const QUEUE_SIZE = 100;
 export const COUNTDOWN_DURATION_SECONDS = 2520; // 42 minutes
 ```
@@ -235,14 +237,20 @@ Contract: batchPayout() executes
 ### Write Functions
 
 ```solidity
-// Enter the game (payable)
-function sendOne() external payable nonReentrant
+// Enter the game (requires USDC approval)
+function sendOne() external nonReentrant
 
 // End game after timer expires
 function endGame() external nonReentrant
 
-// Distribute pot to all 100 winners
+// Distribute pot to all winners
 function batchPayout() external nonReentrant
+
+// Restart game - anyone can call after payout, pays 1 USDC, becomes first player
+function restartGame() external nonReentrant
+
+// Admin: restart without fee (emergency use)
+function ownerRestartGame() external onlyOwner
 
 // Admin: pause game
 function pause() external onlyOwner
@@ -371,7 +379,8 @@ NEXT_PUBLIC_TESTNET=true          # Whether using testnet
 |-------|-----------|----------------|
 | Game active | `gameActive == true` | "Game not active" |
 | Not ended | `gameEnded == false` | "Game has ended" |
-| Correct amount | `msg.value == 0.001 ether` | "Must send exactly 0.001 ETH" |
+| USDC approved | User must approve contract for 1 USDC | ERC20 revert |
+| USDC balance | User must have 1 USDC | ERC20 revert |
 | Timer not expired | `block.timestamp < gameEndTime` | "Game has ended" |
 
 ### End Game Validation
@@ -389,6 +398,23 @@ NEXT_PUBLIC_TESTNET=true          # Whether using testnet
 | Game ended | `gameEnded == true` | "Game not ended yet" |
 | Has funds | `totalPotValue > 0` | "No funds to distribute" |
 
+### Restart Validation (restartGame)
+
+| Check | Condition | Revert Message |
+|-------|-----------|----------------|
+| Game ended | `gameEnded == true` | "Game not ended yet" |
+| Pot empty | `totalPotValue == 0` | "Payout not complete" |
+| USDC approved | Caller must approve 1 USDC | ERC20 revert |
+| USDC balance | Caller must have 1 USDC | ERC20 revert |
+
+### Restart Validation (ownerRestartGame)
+
+| Check | Condition | Revert Message |
+|-------|-----------|----------------|
+| Owner only | `msg.sender == owner` | OwnableUnauthorizedAccount |
+| Game ended | `gameEnded == true` | "Game not ended yet" |
+| Pot empty | `totalPotValue == 0` | "Payout not complete" |
+
 ---
 
 ## Derived Calculations
@@ -405,9 +431,9 @@ const formatted = `${minutes.toString().padStart(2, '0')}:${seconds.toString().p
 const isUrgent = timeRemaining < 600;   // < 10 minutes
 const isCritical = timeRemaining < 120; // < 2 minutes
 
-// ETH formatting
-const potInEth = Number(potValue) / 1e18;
-const payoutInEth = Number(estimatedPayout) / 1e18;
+// USDC formatting (6 decimals)
+const potInUsdc = Number(potValue) / 1e6;
+const payoutInUsdc = Number(estimatedPayout) / 1e6;
 
 // User position in queue (1-based display)
 const displayPosition = queue.length - index;

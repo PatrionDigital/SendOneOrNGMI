@@ -61,11 +61,14 @@ forge script contracts/script/Deploy.s.sol:DeploySendOneOrNGMI \
 
 ### Smart Contract (`contracts/SendOneOrNGMI.sol`)
 - Solidity 0.8.20 with OpenZeppelin ReentrancyGuard and Ownable
-- Constants: ENTRY_FEE (0.001 ETH), QUEUE_SIZE (100), COUNTDOWN_DURATION (42 min)
+- Uses USDC (6 decimals) instead of ETH for payments
+- Constants: ENTRY_FEE (1 USDC), QUEUE_SIZE (100), COUNTDOWN_DURATION (42 min)
 - Circular buffer (`winnerQueue[100]`) stores last 100 entrants
-- `sendOne()` is the main entry point (payable, resets timer)
+- `sendOne()` is the main entry point (requires USDC approval, resets timer)
 - `endGame()` callable by anyone after countdown expires
-- `batchPayout()` distributes pot to all 100 winners in single tx
+- `batchPayout()` distributes pot to all winners in single tx
+- `restartGame()` any player can restart by paying 1 USDC (becomes first player)
+- `ownerRestartGame()` owner-only restart without fee (for emergencies)
 
 **See `docs/spec/data-schema.md` for full contract state and function signatures.**
 
