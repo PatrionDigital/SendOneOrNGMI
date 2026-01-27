@@ -8,28 +8,39 @@ import { base } from 'wagmi/chains';
 import { coinbaseWallet } from 'wagmi/connectors';
 import { farcasterMiniApp } from '@farcaster/miniapp-wagmi-connector';
 import { sdk } from '@farcaster/miniapp-sdk';
-import { ReactNode, useState, useEffect } from 'react';
+import { ReactNode, useState, useEffect, useMemo } from 'react';
 
 /**
- * Wagmi configuration for Base chain
- * Includes both Farcaster miniapp connector (for miniapps) and Coinbase Wallet (fallback)
+ * Create wagmi config with appropriate connectors
+ * Farcaster connector only works in miniapp context
  */
-const wagmiConfig = createConfig({
-  // Only Base Sepolia for testnet
-  chains: [base],
-  connectors: [
-    // Farcaster miniapp connector - auto-connects in miniapp context
-    farcasterMiniApp(),
-    // Coinbase Wallet fallback for web access
-    coinbaseWallet({
-      appName: 'Send $1 or NGMI',
-      preference: 'smartWalletOnly',
-    }),
-  ],
-  transports: {
-    [base.id]: http(),
-  },
-});
+function createWagmiConfig(isInMiniApp: boolean) {
+  const connectors = isInMiniApp
+    ? [
+        // Farcaster miniapp connector - only in miniapp context
+        farcasterMiniApp(),
+        // Coinbase Wallet fallback
+        coinbaseWallet({
+          appName: 'Send $1 or NGMI',
+          preference: 'smartWalletOnly',
+        }),
+      ]
+    : [
+        // Only Coinbase Wallet for web access
+        coinbaseWallet({
+          appName: 'Send $1 or NGMI',
+          preference: 'smartWalletOnly',
+        }),
+      ];
+
+  return createConfig({
+    chains: [base],
+    connectors,
+    transports: {
+      [base.id]: http(),
+    },
+  });
+}
 
 /**
  * Auto-connect component that connects wallet automatically in miniapp context
@@ -73,6 +84,18 @@ function AutoConnect() {
 }
 
 /**
+ * Check if running in an iframe (likely miniapp context)
+ */
+function isInIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true; // If we can't access window.top, we're likely in a sandboxed iframe
+  }
+}
+
+/**
  * Props for the providers wrapper
  */
 interface ProvidersProps {
@@ -85,6 +108,13 @@ interface ProvidersProps {
  */
 export function Providers({ children }: ProvidersProps) {
   const [queryClient] = useState(() => new QueryClient());
+
+  // Detect miniapp context synchronously via iframe check
+  // This helps avoid the getChainId error when farcaster connector is used outside miniapp
+  const wagmiConfig = useMemo(() => {
+    const inMiniApp = isInIframe();
+    return createWagmiConfig(inMiniApp);
+  }, []);
 
   return (
     <WagmiProvider config={wagmiConfig}>
