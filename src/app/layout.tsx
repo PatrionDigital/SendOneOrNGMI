@@ -16,6 +16,17 @@ export const metadata: Metadata = {
   title: 'Send $1 or NGMI',
   description:
     'Last 100 people to send $1 split the pot when timer expires. Every transaction resets the countdown. Pure chaos.',
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180' },
+    ],
+  },
+  manifest: '/site.webmanifest',
   openGraph: {
     title: 'Send $1 or NGMI',
     description:
