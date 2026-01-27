@@ -20,18 +20,18 @@ export const metadata: Metadata = {
     title: 'Send $1 or NGMI',
     description:
       'Last 100 people to send $1 split the pot when timer expires. Every transaction resets the countdown. Pure chaos.',
-    images: [`${appUrl}/og-image.png`],
+    images: [`${appUrl}/og.png`],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Send $1 or NGMI',
     description:
       'Last 100 people to send $1 split the pot when timer expires. Every transaction resets the countdown. Pure chaos.',
-    images: [`${appUrl}/og-image.png`],
+    images: [`${appUrl}/og.png`],
   },
   other: {
     'fc:frame': 'vNext',
-    'fc:frame:image': `${appUrl}/og-image.png`,
+    'fc:frame:image': `${appUrl}/og.png`,
     'base:app_id': '6977799e3a92926b661fd698',
   },
 };

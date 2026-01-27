@@ -123,11 +123,6 @@ export function CountdownTimer({ timeRemaining }: CountdownTimerProps) {
           </motion.p>
         )}
 
-        {!isUrgent && (
-          <p className="mt-8 text-gray-500 text-sm sm:text-base">
-            Every transaction resets the 42-minute countdown
-          </p>
-        )}
       </div>
     </div>
   );

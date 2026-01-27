@@ -2,17 +2,18 @@
 
 import { useComposeCast } from '@coinbase/onchainkit/minikit';
 
+const APP_URL = process.env.NEXT_PUBLIC_URL || 'https://send-one-or-ngmi.vercel.app';
+
 interface ShareButtonProps {
   position?: number;
-  url?: string;
 }
 
 /**
  * Share button that opens Farcaster cast composer
+ * Uses the app URL which will show the miniapp embed with og.png image
  * @param position - User's queue position (required to enable sharing)
- * @param url - Custom URL to embed (defaults to window.location.href)
  */
-export function ShareButton({ position, url }: ShareButtonProps) {
+export function ShareButton({ position }: ShareButtonProps) {
   const { composeCast } = useComposeCast();
 
   const isDisabled = !position || position === 0;
@@ -20,12 +21,12 @@ export function ShareButton({ position, url }: ShareButtonProps) {
   const handleShare = () => {
     if (isDisabled) return;
 
-    const shareUrl = url || (typeof window !== 'undefined' ? window.location.href : '');
-    const text = `Just entered "Send $1 or NGMI" at position #${position}! 🚀\n\nLast 100 entries split the pot when the 42-min timer expires. Will I make it?`;
+    // The app URL will display the miniapp embed card with og.png
+    const text = `I'm #${position} in "Send $1 or NGMI" 🎰\n\nLast 100 entries split the pot when the 42-min timer hits zero.\n\nWill I make it? 👀`;
 
     composeCast({
       text,
-      embeds: [shareUrl],
+      embeds: [APP_URL],
     });
   };
 

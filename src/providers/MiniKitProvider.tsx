@@ -4,7 +4,7 @@ import { MiniKitProvider } from '@coinbase/onchainkit/minikit';
 import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WagmiProvider, createConfig, http, useConnect, useAccount } from 'wagmi';
-import { base, baseSepolia } from 'wagmi/chains';
+import { baseSepolia } from 'wagmi/chains';
 import { coinbaseWallet } from 'wagmi/connectors';
 import { farcasterMiniApp } from '@farcaster/miniapp-wagmi-connector';
 import { sdk } from '@farcaster/miniapp-sdk';
@@ -15,7 +15,8 @@ import { ReactNode, useState, useEffect } from 'react';
  * Includes both Farcaster miniapp connector (for miniapps) and Coinbase Wallet (fallback)
  */
 const wagmiConfig = createConfig({
-  chains: [base, baseSepolia],
+  // Only Base Sepolia for testnet
+  chains: [baseSepolia],
   connectors: [
     // Farcaster miniapp connector - auto-connects in miniapp context
     farcasterMiniApp(),
@@ -26,7 +27,6 @@ const wagmiConfig = createConfig({
     }),
   ],
   transports: {
-    [base.id]: http(),
     [baseSepolia.id]: http(),
   },
 });

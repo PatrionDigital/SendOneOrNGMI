@@ -169,12 +169,12 @@ export default function HomePage() {
           {/* Active game UI */}
           <CountdownTimer timeRemaining={safeTimeRemaining} />
 
+          <CTASection gameEnded={false} />
+
           <PotStats
             potValue={safePotValue}
             totalEntries={safeTotalEntries}
           />
-
-          <CTASection gameEnded={false} />
 
           {/* Share button - shown when user is in the queue */}
           {isInQueue && (

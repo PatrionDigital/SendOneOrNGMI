@@ -2,11 +2,8 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { Wallet, ConnectWallet } from '@coinbase/onchainkit/wallet';
-import {
-  useAccount,
-  useWriteContract,
-  useWaitForTransactionReceipt,
-} from 'wagmi';
+import { useAccount, useWriteContract, useConfig, useReadContract } from 'wagmi';
+import { waitForTransactionReceipt } from '@wagmi/core';
 import Confetti from 'react-confetti';
 import {
   CONTRACT_ADDRESS,
@@ -15,6 +12,9 @@ import {
   ERC20_ABI,
   ENTRY_FEE_USDC,
 } from '@/lib/contract';
+
+// Base Sepolia chain ID - hardcoded to avoid any import issues
+const BASE_SEPOLIA_CHAIN_ID = 84532;
 
 interface CTASectionProps {
   gameEnded?: boolean;
@@ -26,10 +26,13 @@ interface CTASectionProps {
  */
 export function CTASection({ gameEnded = false }: CTASectionProps) {
   const { address, isConnected } = useAccount();
+  const config = useConfig();
   const [showConfetti, setShowConfetti] = useState(false);
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [isMounted, setIsMounted] = useState(false);
-  const [txStep, setTxStep] = useState<'idle' | 'approving' | 'sending' | 'complete'>('idle');
+  const [txStatus, setTxStatus] = useState<string>('');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Set mounted state and get window size after hydration
   useEffect(() => {
@@ -37,89 +40,85 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
     setWindowSize({ width: window.innerWidth, height: window.innerHeight });
   }, []);
 
-  // Approve USDC
-  const {
-    data: approveHash,
-    writeContract: writeApprove,
-    isPending: isApprovePending,
-    error: approveError,
-    reset: resetApprove,
-  } = useWriteContract();
+  // Read user's USDC balance on Base Sepolia
+  const { data: usdcBalance, refetch: refetchBalance } = useReadContract({
+    address: USDC_ADDRESS,
+    abi: ERC20_ABI,
+    functionName: 'balanceOf',
+    args: address ? [address] : undefined,
+    chainId: BASE_SEPOLIA_CHAIN_ID,
+    query: {
+      enabled: !!address,
+    },
+  });
 
-  // Wait for approve transaction
-  const { isLoading: isApproveConfirming, isSuccess: isApproveSuccess } =
-    useWaitForTransactionReceipt({
-      hash: approveHash,
-    });
+  // Use writeContractAsync for chaining transactions
+  const { writeContractAsync } = useWriteContract();
 
-  // Send One (enter game)
-  const {
-    data: sendOneHash,
-    writeContract: writeSendOne,
-    isPending: isSendOnePending,
-    error: sendOneError,
-    reset: resetSendOne,
-  } = useWriteContract();
+  // Check if user has enough USDC (1 USDC = 1000000 units with 6 decimals)
+  const hasEnoughUSDC = usdcBalance !== undefined && BigInt(usdcBalance as bigint) >= ENTRY_FEE_USDC;
+  const formattedBalance = usdcBalance !== undefined
+    ? (Number(usdcBalance as bigint) / 1_000_000).toFixed(2)
+    : '0.00';
 
-  // Wait for sendOne transaction
-  const { isLoading: isSendOneConfirming, isSuccess: isSendOneSuccess } =
-    useWaitForTransactionReceipt({
-      hash: sendOneHash,
-    });
+  const handleSendOne = useCallback(async () => {
+    setIsProcessing(true);
+    setError(null);
 
-  // Chain approve -> sendOne
-  useEffect(() => {
-    if (isApproveSuccess && txStep === 'approving') {
-      setTxStep('sending');
-      writeSendOne({
+    // Check balance before attempting transaction
+    if (!hasEnoughUSDC) {
+      setError(`Insufficient USDC balance. You need 1 USDC but have ${formattedBalance} USDC.`);
+      setIsProcessing(false);
+      return;
+    }
+
+    try {
+      // Step 1: Approve USDC on Base Sepolia
+      setTxStatus('Approve USDC in wallet...');
+      const approveHash = await writeContractAsync({
+        address: USDC_ADDRESS,
+        abi: ERC20_ABI,
+        functionName: 'approve',
+        args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
+        chainId: BASE_SEPOLIA_CHAIN_ID,
+      });
+
+      // Wait for approve to be mined
+      setTxStatus('Waiting for approval...');
+      await waitForTransactionReceipt(config, { hash: approveHash });
+
+      // Step 2: Send One (enter game) on Base Sepolia
+      setTxStatus('Confirm entry in wallet...');
+      const sendOneHash = await writeContractAsync({
         address: CONTRACT_ADDRESS,
         abi: CONTRACT_ABI,
         functionName: 'sendOne',
+        chainId: BASE_SEPOLIA_CHAIN_ID,
       });
-    }
-  }, [isApproveSuccess, txStep, writeSendOne]);
 
-  // Handle successful sendOne
-  useEffect(() => {
-    if (isSendOneSuccess && txStep === 'sending') {
-      setTxStep('complete');
+      // Wait for sendOne to be mined
+      setTxStatus('Entering game...');
+      await waitForTransactionReceipt(config, { hash: sendOneHash });
+
+      // Success!
+      setTxStatus('');
       setShowConfetti(true);
+      refetchBalance(); // Refresh balance after transaction
       setTimeout(() => {
         setShowConfetti(false);
-        setTxStep('idle');
-        resetApprove();
-        resetSendOne();
       }, 5000);
+
+    } catch (err: any) {
+      console.error('Transaction error:', err);
+      setError(err?.shortMessage || err?.message || 'Transaction failed');
+    } finally {
+      setIsProcessing(false);
+      setTxStatus('');
     }
-  }, [isSendOneSuccess, txStep, resetApprove, resetSendOne]);
-
-  const handleSendOne = useCallback(() => {
-    setTxStep('approving');
-    resetApprove();
-    resetSendOne();
-
-    writeApprove({
-      address: USDC_ADDRESS,
-      abi: ERC20_ABI,
-      functionName: 'approve',
-      args: [CONTRACT_ADDRESS, ENTRY_FEE_USDC],
-    });
-  }, [writeApprove, resetApprove, resetSendOne]);
-
-  const isLoading =
-    isApprovePending ||
-    isApproveConfirming ||
-    isSendOnePending ||
-    isSendOneConfirming ||
-    (txStep !== 'idle' && txStep !== 'complete');
-
-  const error = approveError || sendOneError;
+  }, [writeContractAsync, config, hasEnoughUSDC, formattedBalance, refetchBalance]);
 
   const getButtonText = () => {
-    if (isApprovePending) return 'APPROVE IN WALLET...';
-    if (isApproveConfirming) return 'APPROVING USDC...';
-    if (isSendOnePending) return 'CONFIRM IN WALLET...';
-    if (isSendOneConfirming) return 'SENDING...';
+    if (txStatus) return txStatus.toUpperCase();
     return 'SEND $1 OR NGMI 🚀';
   };
 
@@ -176,10 +175,10 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
       ) : (
         <button
           onClick={handleSendOne}
-          disabled={isLoading}
+          disabled={isProcessing}
           className="bg-green-500 text-black hover:bg-green-400 text-2xl sm:text-3xl py-6 sm:py-8 px-12 sm:px-16 font-black rounded-xl transform hover:scale-105 transition-all shadow-2xl shadow-green-500/50 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none"
         >
-          {isLoading ? (
+          {isProcessing ? (
             <span className="flex items-center justify-center gap-3">
               <svg className="animate-spin h-6 w-6" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
@@ -196,7 +195,7 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
       {/* Error message */}
       {error && (
         <p className="mt-4 text-red-400 text-sm">
-          Error: {error.message.slice(0, 100)}
+          Error: {error.slice(0, 100)}
         </p>
       )}
 
@@ -206,11 +205,16 @@ export function CTASection({ gameEnded = false }: CTASectionProps) {
         Gas sponsored by Base Paymaster • No fees • Instant
       </p>
 
-      {/* Connected address indicator */}
+      {/* Connected address and balance indicator */}
       {isMounted && isConnected && address && (
-        <p className="mt-4 text-gray-600 text-xs font-mono">
-          Connected: {address.slice(0, 6)}...{address.slice(-4)}
-        </p>
+        <div className="mt-4 space-y-1">
+          <p className="text-gray-600 text-xs font-mono">
+            Connected: {address.slice(0, 6)}...{address.slice(-4)}
+          </p>
+          <p className={`text-xs font-mono ${hasEnoughUSDC ? 'text-green-500' : 'text-yellow-500'}`}>
+            Balance: {formattedBalance} USDC {!hasEnoughUSDC && '(need 1 USDC to play)'}
+          </p>
+        </div>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ import { Identity, Avatar, Name, Address } from '@coinbase/onchainkit/identity';
 import { motion } from 'framer-motion';
 import { useAccount } from 'wagmi';
 import { QUEUE_SIZE } from '@/lib/contract';
+import { useFarcasterProfiles } from '@/hooks/useFarcasterProfiles';
 
 interface LiveQueueProps {
   queue: readonly `0x${string}`[];
@@ -11,7 +12,7 @@ interface LiveQueueProps {
 
 /**
  * Displays the live queue of the last 100 entries (potential winners)
- * Highlights the current user&apos;s position if they are in the queue
+ * Shows Farcaster PFPs when available, falls back to OnchainKit Identity
  * @param queue - Array of 100 addresses in the winner queue
  */
 export function LiveQueue({ queue }: LiveQueueProps) {
@@ -22,6 +23,10 @@ export function LiveQueue({ queue }: LiveQueueProps) {
     .map((addr, index) => ({ addr, originalIndex: index }))
     .filter((item) => item.addr !== '0x0000000000000000000000000000000000000000')
     .reverse();
+
+  // Fetch Farcaster profiles for all addresses in the queue
+  const activeAddresses = activeQueue.map((item) => item.addr);
+  const { profiles } = useFarcasterProfiles(activeAddresses);
 
   return (
     <div className="container mx-auto px-4 py-12">
@@ -44,6 +49,7 @@ export function LiveQueue({ queue }: LiveQueueProps) {
               const isCurrentUser =
                 address && item.addr.toLowerCase() === address.toLowerCase();
               const position = activeQueue.length - displayIndex;
+              const farcasterProfile = profiles[item.addr.toLowerCase()];
 
               return (
                 <motion.div
@@ -67,17 +73,39 @@ export function LiveQueue({ queue }: LiveQueueProps) {
                       #{position}
                     </span>
 
-                    {/* Identity with avatar and name */}
-                    <Identity
-                      address={item.addr}
-                      className="flex items-center gap-2 sm:gap-3"
-                    >
-                      <Avatar className="w-8 h-8 sm:w-10 sm:h-10 rounded-full" />
-                      <div className="flex flex-col">
-                        <Name className="text-white font-medium text-sm sm:text-base" />
-                        <Address className="text-gray-500 text-xs font-mono" />
+                    {/* Show Farcaster profile if available, otherwise OnchainKit Identity */}
+                    {farcasterProfile ? (
+                      <div className="flex items-center gap-2 sm:gap-3">
+                        <img
+                          src={farcasterProfile.pfp_url}
+                          alt={farcasterProfile.username}
+                          className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover"
+                          onError={(e) => {
+                            // Hide broken images
+                            (e.target as HTMLImageElement).style.display = 'none';
+                          }}
+                        />
+                        <div className="flex flex-col">
+                          <span className="text-white font-medium text-sm sm:text-base">
+                            {farcasterProfile.display_name || farcasterProfile.username}
+                          </span>
+                          <span className="text-purple-400 text-xs font-mono">
+                            @{farcasterProfile.username}
+                          </span>
+                        </div>
                       </div>
-                    </Identity>
+                    ) : (
+                      <Identity
+                        address={item.addr}
+                        className="flex items-center gap-2 sm:gap-3"
+                      >
+                        <Avatar className="w-8 h-8 sm:w-10 sm:h-10 rounded-full" />
+                        <div className="flex flex-col">
+                          <Name className="text-white font-medium text-sm sm:text-base" />
+                          <Address className="text-gray-500 text-xs font-mono" />
+                        </div>
+                      </Identity>
+                    )}
                   </div>
 
                   {/* Current user indicator */}
