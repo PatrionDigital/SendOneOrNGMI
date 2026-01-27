@@ -8,6 +8,8 @@ import {
   deleteNotificationToken,
 } from '@/lib/notifications';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * Webhook endpoint for Farcaster Mini-App events
  * Handles notification token management
@@ -30,10 +32,11 @@ export async function POST(request: NextRequest) {
     }
 
     const { fid, appFid, event } = data;
-    console.log(`Webhook event: ${event.event} for fid:${fid} appFid:${appFid}`);
+    const eventType = event.event;
+    console.log(`Webhook event: ${eventType} for fid:${fid} appFid:${appFid}`);
 
     // Handle different event types
-    switch (event.event) {
+    switch (eventType) {
       case 'miniapp_added':
       case 'notifications_enabled':
         // Store the notification token
@@ -54,7 +57,7 @@ export async function POST(request: NextRequest) {
         break;
 
       default:
-        console.log('Unknown webhook event:', event.event);
+        console.log('Unknown webhook event:', eventType);
     }
 
     // Must return 200 quickly to avoid timeout

@@ -5,6 +5,8 @@ import { redis, isRedisConfigured } from '@/lib/redis';
 import { sendNotificationToAll } from '@/lib/notifications';
 import { CONTRACT_ADDRESS, CONTRACT_ABI } from '@/lib/contract';
 
+export const dynamic = 'force-dynamic';
+
 const APP_URL = process.env.NEXT_PUBLIC_URL || 'https://send-one-or-ngmi.vercel.app';
 
 // Notification thresholds in seconds

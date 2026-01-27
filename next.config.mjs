@@ -9,6 +9,7 @@ const nextConfig = {
       },
     ],
   },
+  serverExternalPackages: ['@farcaster/miniapp-node'],
 };
 
 export default nextConfig;
