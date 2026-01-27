@@ -251,6 +251,9 @@ export default function HomePage() {
         >
           Use at your own risk. View disclaimer.
         </button>
+        <p className="text-gray-700 text-xs mt-4 font-mono">
+          v{process.env.NEXT_PUBLIC_APP_VERSION}-{process.env.NEXT_PUBLIC_GIT_HASH}
+        </p>
       </footer>
     </div>
   );
